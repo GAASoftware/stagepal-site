@@ -5237,9 +5237,9 @@ async function openPaywall(why){
   if(window.SP_BILLING && SP_BILLING.prices){ try{ const p = await SP_BILLING.prices(); if(p){ if(p.yearly) $("ppYearly").textContent = p.yearly; if(p.monthly) $("ppMonthly").textContent = p.monthly; if(p.lifetime) $("ppLifetime").textContent = p.lifetime; if(p.yearlyPerMonth) $("ppYearlyM").textContent = rL("aylık yalnızca ", "only ") + p.yearlyPerMonth + rL("", " a month"); } }catch(e){} }
   // Türkiye saat dilimi: avro yerine ayrı TL fiyatı gelecek (konum sorulmaz, hiçbir veri gönderilmez)
   try{ if(LIC && Intl.DateTimeFormat().resolvedOptions().timeZone === "Europe/Istanbul"){
-    $("ppYearly").textContent = "TL"; $("ppLifetime").textContent = "TL";
-    $("ppYearlyM").textContent = rL("Türkiye fiyatı yakında", "Turkey price soon");
-    const ys = $("ppLifetime").parentNode.querySelector("small"); if(ys) ys.textContent = rL("tek ödeme, TL", "one payment, TRY");
+    // Türkiye fiyatı: yıllık 499 TL, ömür boyu 999 TL (Paddle'da da aynı, KDV dahil)
+    $("ppYearly").textContent = "499 TL"; $("ppLifetime").textContent = "999 TL";
+    $("ppYearlyM").textContent = rL("aylık yaklaşık 42 TL", "about 42 TL a month");
   } }catch(e){}
   drawPayPlan();
   if(isPro() && LIC && proCache().trial){ const d = Math.max(0, Math.ceil((Date.parse(proCache().until) - Date.now()) / 864e5)); $("payWhy").textContent = rL("Denemen sürüyor: " + d + " gün kaldı. Süre bitince Pro'yu buradan alabilirsin.", "Your trial is on: " + d + (d === 1 ? " day" : " days") + " left. Get Pro here when it ends."); $("payBuy").textContent = SP_BILLING.shop ? rL("Satın al", "Buy") : rL("Ön kayıt yaptır", "Pre-register"); $("payBuy").disabled = false; $("paySub").textContent = SP_BILLING.shop ? "" : rL("Satış çok yakında. Ön kayıt ödeme değildir.", "Sales open very soon. Pre-registering is not a payment."); $("payBox").hidden = false; return; }
