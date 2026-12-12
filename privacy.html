@@ -222,6 +222,22 @@ html.has-intro.intro-skip .intro { animation: introOut .25s ease both; }
 @keyframes clipOpen { to { max-width: 5.2em; } }
 @keyframes introOut { to { opacity: 0; visibility: hidden; pointer-events: none; } }
 @media (prefers-reduced-motion: reduce) { html.has-intro .intro { display: none; } }
+
+/* ==== rehber sayfaları ==== */
+.guide-hero { padding: calc(var(--nav) + var(--s-9)) 0 var(--s-8); }
+.guide-hero .grid { align-items: center; row-gap: var(--s-7); }
+.guide-hero h1 { font-size: var(--t-h2); }
+.guide-hero__img img { width: 100%; height: auto; display: block; filter: drop-shadow(0 24px 40px rgb(0 0 0 / .45)); }
+.guide-main { padding: 0 0 var(--s-9); }
+.guide__body { max-width: 720px; }
+.guide__body h2 { font-size: var(--t-h3); margin: var(--s-8) 0 var(--s-4); }
+.guide__body h3 { font: 600 var(--t-card)/1.35 var(--font-text); margin: 0 0 var(--s-2); }
+.guide__body p { margin: 0 0 var(--s-4); line-height: 1.7; color: var(--muted); }
+.guide__body .faq__item { padding: var(--s-5) 0; border-top: 1px solid var(--line); }
+.guide__steps { margin: var(--s-4) 0 var(--s-5); padding: 0; list-style: none; counter-reset: st; display: grid; gap: var(--s-3); }
+.guide__steps li { counter-increment: st; display: grid; grid-template-columns: 32px 1fr; gap: var(--s-3); align-items: start; line-height: 1.6; }
+.guide__steps li::before { content: counter(st); width: 28px; height: 28px; border-radius: 50%; background: var(--p-accent); color: var(--p-accent-ink); font-weight: 700; display: grid; place-items: center; font-size: 14px; }
+.guide__more { list-style: none; padding: 0; margin: 0; display: grid; gap: var(--s-3); }
 </style>
 </head><body class="legal-page">
 <header class="nav">
@@ -250,7 +266,7 @@ html.has-intro.intro-skip .intro { animation: introOut .25s ease both; }
     <div class="closing__links">
       <div class="grid">
         <div class="span-4 stack-4"><a class="nav__logo" href="/#top"><svg class="nav__svg" viewBox="0 0 48 48" width="30" height="30" aria-hidden="true"><rect width="48" height="48" rx="11" fill="#1b1e25"/><rect x="13" y="8.5" width="22" height="28" rx="3" fill="#ffc233"/><circle cx="24" cy="29" r="4.3" fill="#1b1e25"/><path d="M26.5 13.5v8.2a2.6 2.6 0 1 1-1.6-2.4v-5.8z" fill="#1b1e25"/></svg>StagePal</a><p class="footer__lede">Stage apps from Dillingen, Germany</p><p><a class="link link--mail" href="mailto:support@stagepal.de">support@stagepal.de</a></p></div>
-        <div class="span-2 footer__col"><h3>App</h3><ul><li><a href="/#features">Features</a></li><li><a href="/#studio">Studio</a></li><li><a href="/#pricing">Pricing</a></li></ul></div><div class="span-2 footer__col"><h3>Help</h3><ul><li><a href="/#faq">Questions</a></li><li><a href="#contact">Support</a></li></ul></div><div class="span-2 footer__col"><h3>Legal</h3><ul><li><a href="/imprint">Imprint</a></li><li><a href="/privacy">Privacy</a></li><li><a href="/terms">Terms</a></li></ul></div><div class="span-2 footer__col"><h3>Language</h3><ul><li><a href="/privacy" hreflang="en" lang="en">English</a></li><li><a href="/de/datenschutz" hreflang="de" lang="de">Deutsch</a></li><li><a href="/tr/gizlilik" hreflang="tr" lang="tr">Türkçe</a></li><li><a href="/fr/confidentialite" hreflang="fr" lang="fr">Français</a></li></ul></div>
+        <div class="span-2 footer__col"><h3>App</h3><ul><li><a href="/#features">Features</a></li><li><a href="/#studio">Studio</a></li><li><a href="/#pricing">Pricing</a></li></ul></div><div class="span-2 footer__col"><h3>Help</h3><ul><li><a href="/#faq">Questions</a></li><li><a href="#contact">Support</a></li><li><a href="/lyrics-and-chords-on-tablet/">Lyrics and chords on a tablet</a></li><li><a href="/foot-pedal-for-musicians/">Foot pedal control</a></li><li><a href="/rhythm-backing-odd-meters/">Rhythm backing and odd meters</a></li></ul></div><div class="span-2 footer__col"><h3>Legal</h3><ul><li><a href="/imprint">Imprint</a></li><li><a href="/privacy">Privacy</a></li><li><a href="/terms">Terms</a></li></ul></div><div class="span-2 footer__col"><h3>Language</h3><ul><li><a href="/privacy" hreflang="en" lang="en">English</a></li><li><a href="/de/datenschutz" hreflang="de" lang="de">Deutsch</a></li><li><a href="/tr/gizlilik" hreflang="tr" lang="tr">Türkçe</a></li><li><a href="/fr/confidentialite" hreflang="fr" lang="fr">Français</a></li></ul></div>
       </div>
       <div class="footer__legal"><span>&copy; 2026 AGA Software</span><div class="socials"></div></div>
     </div>

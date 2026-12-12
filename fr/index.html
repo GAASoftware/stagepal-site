@@ -222,6 +222,22 @@ html.has-intro.intro-skip .intro { animation: introOut .25s ease both; }
 @keyframes clipOpen { to { max-width: 5.2em; } }
 @keyframes introOut { to { opacity: 0; visibility: hidden; pointer-events: none; } }
 @media (prefers-reduced-motion: reduce) { html.has-intro .intro { display: none; } }
+
+/* ==== rehber sayfaları ==== */
+.guide-hero { padding: calc(var(--nav) + var(--s-9)) 0 var(--s-8); }
+.guide-hero .grid { align-items: center; row-gap: var(--s-7); }
+.guide-hero h1 { font-size: var(--t-h2); }
+.guide-hero__img img { width: 100%; height: auto; display: block; filter: drop-shadow(0 24px 40px rgb(0 0 0 / .45)); }
+.guide-main { padding: 0 0 var(--s-9); }
+.guide__body { max-width: 720px; }
+.guide__body h2 { font-size: var(--t-h3); margin: var(--s-8) 0 var(--s-4); }
+.guide__body h3 { font: 600 var(--t-card)/1.35 var(--font-text); margin: 0 0 var(--s-2); }
+.guide__body p { margin: 0 0 var(--s-4); line-height: 1.7; color: var(--muted); }
+.guide__body .faq__item { padding: var(--s-5) 0; border-top: 1px solid var(--line); }
+.guide__steps { margin: var(--s-4) 0 var(--s-5); padding: 0; list-style: none; counter-reset: st; display: grid; gap: var(--s-3); }
+.guide__steps li { counter-increment: st; display: grid; grid-template-columns: 32px 1fr; gap: var(--s-3); align-items: start; line-height: 1.6; }
+.guide__steps li::before { content: counter(st); width: 28px; height: 28px; border-radius: 50%; background: var(--p-accent); color: var(--p-accent-ink); font-weight: 700; display: grid; place-items: center; font-size: 14px; }
+.guide__more { list-style: none; padding: 0; margin: 0; display: grid; gap: var(--s-3); }
 </style>
 </head><body>
 <div class="intro" aria-hidden="true"><div class="intro__in"><svg class="intro__cj" viewBox="0 0 22 28"><rect width="22" height="28" rx="3" fill="#ffc233"/><circle cx="11" cy="20.5" r="4.3" fill="#1b1e25"/><path d="M13.5 5v8.2a2.6 2.6 0 1 1-1.6-2.4V5z" fill="#1b1e25"/></svg><span class="intro__clip"><span class="intro__w">StagePal</span></span></div></div>
@@ -324,7 +340,7 @@ html.has-intro.intro-skip .intro { animation: introOut .25s ease both; }
     <div class="closing__links">
       <div class="grid">
         <div class="span-4 stack-4"><a class="nav__logo" href="/fr/#top"><svg class="nav__svg" viewBox="0 0 48 48" width="30" height="30" aria-hidden="true"><rect width="48" height="48" rx="11" fill="#1b1e25"/><rect x="13" y="8.5" width="22" height="28" rx="3" fill="#ffc233"/><circle cx="24" cy="29" r="4.3" fill="#1b1e25"/><path d="M26.5 13.5v8.2a2.6 2.6 0 1 1-1.6-2.4v-5.8z" fill="#1b1e25"/></svg>StagePal</a><p class="footer__lede">Applications de scène, de Dillingen/Saar</p><p><a class="link link--mail" href="mailto:support@stagepal.de">support@stagepal.de</a></p></div>
-        <div class="span-2 footer__col"><h3>Application</h3><ul><li><a href="#features">Fonctions</a></li><li><a href="#studio">Studio</a></li><li><a href="#pricing">Tarifs</a></li></ul></div><div class="span-2 footer__col"><h3>Aide</h3><ul><li><a href="#faq">Questions</a></li><li><a href="#contact">Support</a></li></ul></div><div class="span-2 footer__col"><h3>Mentions légales</h3><ul><li><a href="/fr/mentions-legales">Mentions légales</a></li><li><a href="/fr/confidentialite">Confidentialité</a></li><li><a href="/fr/conditions">Conditions</a></li></ul></div><div class="span-2 footer__col"><h3>Langue</h3><ul><li><a href="/" hreflang="en" lang="en">English</a></li><li><a href="/de/" hreflang="de" lang="de">Deutsch</a></li><li><a href="/tr/" hreflang="tr" lang="tr">Türkçe</a></li><li><a href="/fr/" hreflang="fr" lang="fr">Français</a></li></ul></div>
+        <div class="span-2 footer__col"><h3>Application</h3><ul><li><a href="#features">Fonctions</a></li><li><a href="#studio">Studio</a></li><li><a href="#pricing">Tarifs</a></li></ul></div><div class="span-2 footer__col"><h3>Aide</h3><ul><li><a href="#faq">Questions</a></li><li><a href="#contact">Support</a></li><li><a href="/fr/paroles-accords-tablette/">Paroles et accords sur tablette</a></li><li><a href="/fr/pedalier-bluetooth-musiciens/">Pilotage au pédalier</a></li><li><a href="/fr/accompagnement-rythmique-mesures-impaires/">Accompagnement rythmique et mesures impaires</a></li></ul></div><div class="span-2 footer__col"><h3>Mentions légales</h3><ul><li><a href="/fr/mentions-legales">Mentions légales</a></li><li><a href="/fr/confidentialite">Confidentialité</a></li><li><a href="/fr/conditions">Conditions</a></li></ul></div><div class="span-2 footer__col"><h3>Langue</h3><ul><li><a href="/" hreflang="en" lang="en">English</a></li><li><a href="/de/" hreflang="de" lang="de">Deutsch</a></li><li><a href="/tr/" hreflang="tr" lang="tr">Türkçe</a></li><li><a href="/fr/" hreflang="fr" lang="fr">Français</a></li></ul></div>
       </div>
       <div class="footer__legal"><span>&copy; 2026 AGA Software</span><div class="socials"></div></div>
     </div>
@@ -334,5 +350,6 @@ html.has-intro.intro-skip .intro { animation: introOut .25s ease both; }
 <script type="module" src="/assets/motion/motion.js"></script>
 <script type="module" src="/assets/layout/layout.js"></script>
 <script type="module" src="/live.js"></script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"StagePal Repertoire","url":"https://stagepal.de/fr/","applicationCategory":"MultimediaApplication","operatingSystem":"Web, iPadOS, iOS, Android, Windows, macOS","description":"Tout ce qu'il faut pour la scène en une app : paroles et accords en grand sur la tablette, accompagnement rythmique et un studio pour vos propres rythmes. Dans le navigateur, sans compte, hors ligne.","inLanguage":["en","de","tr","fr"],"image":"https://stagepal.de/share.jpg","offers":[{"@type":"Offer","name":"Gratuit","price":"0","priceCurrency":"EUR","availability":"https://schema.org/InStock"},{"@type":"Offer","name":"Pro","price":"19.99","priceCurrency":"EUR","availability":"https://schema.org/PreOrder"},{"@type":"Offer","name":"Pro lifetime","price":"39.99","priceCurrency":"EUR","availability":"https://schema.org/PreOrder"}],"publisher":{"@type":"Organization","name":"AGA Software","url":"https://stagepal.de/","email":"support@stagepal.de"}}</script><script type="application/ld+json">{"@context":"https://schema.org","@type":"FAQPage","mainEntity":[{"@type":"Question","name":"Faut-il un compte ?","acceptedAnswer":{"@type":"Answer","text":"Non. StagePal fonctionne sans inscription. Après l'achat, votre clé de licence arrive par e-mail."}},{"@type":"Question","name":"Où sont mes chansons ?","acceptedAnswer":{"@type":"Answer","text":"Uniquement sur votre appareil. La sauvegarde enregistre tout dans un fichier pour passer à un nouvel appareil."}},{"@type":"Question","name":"L'application marche-t-elle sans internet ?","acceptedAnswer":{"@type":"Answer","text":"Oui. Installée sur l'écran d'accueil, tout fonctionne hors ligne, accompagnement rythmique compris."}},{"@type":"Question","name":"Des paroles sont-elles incluses ?","acceptedAnswer":{"@type":"Answer","text":"Non. Vous ajoutez vos propres chansons ou les importez depuis Word, des fichiers texte et ChordPro."}},{"@type":"Question","name":"Quels pédaliers fonctionnent ?","acceptedAnswer":{"@type":"Answer","text":"Toute pédale Bluetooth qui se comporte comme un clavier, par exemple les pédales tourne-pages."}},{"@type":"Question","name":"Comment l'installer sur iPhone et iPad ?","acceptedAnswer":{"@type":"Answer","text":"Ouvrez stagepal.de/app dans Safari, touchez Partager puis « Sur l'écran d'accueil ». StagePal démarre alors comme une app."}}]}</script>
 </body>
 </html>
