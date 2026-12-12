@@ -1997,15 +1997,28 @@ button,[role="button"],.tapbig,#rhythm *{touch-action:manipulation}
   }
   const trialStart = () => { const t = LSg("sp.trial"); return t ? Date.parse(t) : null; };
   const trialUntil = () => { const t = trialStart(); return t ? new Date(t + TRIAL_DAYS * 864e5).toISOString() : null; };
+  // iptal listesi: stagepal.de/app/revoked.json (anahtar numaraları). İnternet varken güncellenir, son hali cihazda saklanır.
+  let revoked = []; try{ revoked = JSON.parse(LSg("sp.revoked") || "[]"); }catch(e){}
+  async function refreshRevoked(){
+    try{
+      const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 4000);
+      const url = /(^|\.)stagepal\.de$|^(127\.0\.0\.1|localhost)$/.test(location.hostname) && /^https?:$/.test(location.protocol) ? "revoked.json" : "https://stagepal.de/app/revoked.json";
+      const r = await fetch(url + "?t=" + Date.now(), { cache: "no-store", signal: ctl.signal }); clearTimeout(t);
+      if(r.ok){ const j = await r.json(); if(Array.isArray(j.revoked)){ revoked = j.revoked.map(String); LSs("sp.revoked", JSON.stringify(revoked)); } }
+    }catch(e){}
+  }
   async function status(){
-    const p = await check(LSg("sp.lic"));
+    const p0 = await check(LSg("sp.lic"));
+    if(p0 && navigator.onLine !== false) await refreshRevoked();
+    let p = p0, wasRevoked = false;
+    if(p && p.i && revoked.includes(String(p.i))){ LSs("sp.lic", null); p = null; wasRevoked = true; }
     if(p){
       if(p.p === "l") return { active: true, lifetime: true, name: p.n || "" };
       return { active: true, until: p.u + "T23:59:59Z", name: p.n || "" };
     }
     const u = trialUntil();
     if(u && Date.parse(u) > Date.now()) return { active: true, trial: true, until: u };
-    return { active: false, trialUsed: !!u };
+    return { active: false, trialUsed: !!u, revoked: wasRevoked };
   }
   // bağlantıyla gelen anahtar: stagepal.de/app/#lisans=SP1....
   let linkKey = null;
@@ -2016,6 +2029,7 @@ button,[role="button"],.tapbig,#rhythm *{touch-action:manipulation}
     trialAvailable: () => !trialStart(),
     async startTrial(){ if(!trialStart()) LSs("sp.trial", new Date().toISOString()); return status(); },
     async activate(key){ const p = await check(key); if(!p) throw { bad: true };
+      await refreshRevoked(); if(p.i && revoked.includes(String(p.i))) throw { revoked: true };
       if(p.p !== "l" && Date.parse(p.u + "T23:59:59Z") < Date.now()) throw { expired: true, until: p.u };
       LSs("sp.lic", p.key); return status(); },
     licenseKey: () => LSg("sp.lic"),
@@ -5203,7 +5217,7 @@ function updatePro(){
   } else {
     const c = proCache(), b = document.createElement("b"); b.textContent = "Pro ✓";
     const dl = c.trial && c.until ? Math.max(0, Math.ceil((Date.parse(c.until) - Date.now()) / 864e5)) : 0;
-    t.append(b, document.createTextNode(c.lifetime ? rL(" · ömür boyu", " · lifetime") : c.trial ? rL(" · deneme, " + dl + " gün kaldı", " · trial, " + dl + (dl === 1 ? " day" : " days") + " left") : ""));
+    t.append(b, document.createTextNode((c.lifetime ? rL(" · ömür boyu", " · lifetime") : c.trial ? rL(" · deneme, " + dl + " gün kaldı", " · trial, " + dl + (dl === 1 ? " day" : " days") + " left") : "") + (c.name && !c.trial ? " · " + c.name : "")));
     if(c.trial){ const up = document.createElement("button"); up.type = "button"; up.textContent = window.SP_BILLING && SP_BILLING.shop ? rL("Satın al", "Buy") : rL("Ön kayıt", "Pre-register"); up.onclick = () => openPaywall("home"); chip.append(t, up); return; }
     chip.append(t);
   }
@@ -5309,7 +5323,7 @@ function openLic(){
 async function activateLic(key){
   try{ const r = await SP_BILLING.activate(key); payDone(r); $("licBox").hidden = true; return true; }
   catch(e){
-    const t = e && e.expired ? rL("Bu anahtarın süresi " + e.until + " tarihinde dolmuş.", "This key expired on " + e.until + ".") : rL("Bu anahtar geçerli değil. Eksiksiz kopyaladığından emin ol.", "This key isn't valid. Make sure you copied all of it.");
+    const t = e && e.revoked ? rL("Bu lisans anahtarı iptal edildi. Bir yanlışlık varsa support@stagepal.de adresine yaz.", "This licence key was revoked. If this is a mistake, write to support@stagepal.de.") : e && e.expired ? rL("Bu anahtarın süresi " + e.until + " tarihinde dolmuş.", "This key expired on " + e.until + ".") : rL("Bu anahtar geçerli değil. Eksiksiz kopyaladığından emin ol.", "This key isn't valid. Make sure you copied all of it.");
     $("licMsg").textContent = t; $("licMsg").classList.remove("ok"); return t;
   }
 }
@@ -5317,7 +5331,8 @@ $("licClose").onclick = () => { $("licBox").hidden = true; };
 $("licGo").onclick = () => activateLic($("licIn").value);
 if(LIC && SP_BILLING.linkKey) setTimeout(async () => { const r = await activateLic(SP_BILLING.linkKey); if(r !== true) toast(r); }, 600);
 // mağaza sürümünde açılışta aboneliği sessizce doğrula (internet varsa)
-if(window.SP_BILLING && SP_BILLING.status){ SP_BILLING.status().then(r => { if(r){ LS.set("sp.pro", { active: !!r.active, until: r.until || null, lifetime: !!r.lifetime, trial: !!r.trial, name: r.name || "", checked: new Date().toISOString() }); updatePro(); } }).catch(() => {}); }
+if(window.SP_BILLING && SP_BILLING.status){ SP_BILLING.status().then(r => { if(r && r.revoked) setTimeout(() => toast(rL("Bu lisans anahtarı iptal edildi. Bir yanlışlık varsa support@stagepal.de adresine yaz.", "This licence key was revoked. If this is a mistake, write to support@stagepal.de.")), 1500);
+  if(r){ LS.set("sp.pro", { active: !!r.active, until: r.until || null, lifetime: !!r.lifetime, trial: !!r.trial, name: r.name || "", checked: new Date().toISOString() }); updatePro(); } }).catch(() => {}); }
 setTimeout(updatePro, 0);
 $("homeBtn").onclick = showHome;
 $("pickBtn").onclick = openPick;
