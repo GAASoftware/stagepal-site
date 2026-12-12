@@ -1187,8 +1187,8 @@ body{margin:0}
 .home .home-set .pro-btn{height:40px;display:inline-flex;align-items:center;gap:6px;padding:0 14px;border-radius:10px;border:1px solid #ffc233;background:rgba(255,194,51,.14);color:var(--gl-tx);font:700 14px var(--f-ui);cursor:pointer;-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px)}
 .home .home-set .pro-btn span{color:#ffc233}
 .home .home-set .pro-btn:hover{background:rgba(255,194,51,.24)}
-.sp-free .home .home-set .pro-btn{background:#ffc233;color:#141414}
-.sp-free .home .home-set .pro-btn span{color:#141414}
+:root[data-theme="light"] .home .home-set .pro-btn{border:1.5px solid #e0a400}:root[data-theme="light"] .home .home-set .pro-btn span{color:#c98a00}
+@media (prefers-color-scheme: light){:root:not([data-theme="dark"]) .home .home-set .pro-btn{border:1.5px solid #e0a400}:root:not([data-theme="dark"]) .home .home-set .pro-btn span{color:#c98a00}}
 
 /* yeşil ekranda plan durumu (Kayıtlı'nın altında) */
 #rhythm.pedal .pd-lcd{position:relative}
