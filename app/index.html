@@ -5204,7 +5204,7 @@ function updatePro(){
     const c = proCache(), b = document.createElement("b"); b.textContent = "Pro ✓";
     const dl = c.trial && c.until ? Math.max(0, Math.ceil((Date.parse(c.until) - Date.now()) / 864e5)) : 0;
     t.append(b, document.createTextNode(c.lifetime ? rL(" · ömür boyu", " · lifetime") : c.trial ? rL(" · deneme, " + dl + " gün kaldı", " · trial, " + dl + (dl === 1 ? " day" : " days") + " left") : ""));
-    if(c.trial){ const up = document.createElement("button"); up.type = "button"; up.textContent = rL("Satın al", "Buy"); up.onclick = () => openPaywall("home"); chip.append(t, up); return; }
+    if(c.trial){ const up = document.createElement("button"); up.type = "button"; up.textContent = window.SP_BILLING && SP_BILLING.shop ? rL("Satın al", "Buy") : rL("Ön kayıt", "Pre-register"); up.onclick = () => openPaywall("home"); chip.append(t, up); return; }
     chip.append(t);
   }
 }
@@ -5221,8 +5221,10 @@ function drawPayPlan(){
   document.querySelectorAll("#payBox .pay-plan").forEach(b => b.setAttribute("aria-checked", b.dataset.plan === payPlan));
   if(LIC){
     const tr = SP_BILLING.trialAvailable();
-    $("payBuy").textContent = tr ? rL("7 gün ücretsiz dene", "Try 7 days free") : rL("Satın al", "Buy");
+    const pre = !SP_BILLING.shop;
+    $("payBuy").textContent = tr ? rL("7 gün ücretsiz dene", "Try 7 days free") : pre ? rL("Ön kayıt yaptır", "Pre-register") : rL("Satın al", "Buy");
     $("paySub").textContent = tr ? rL("7 gün boyunca bütün Pro özellikleri açık. Ödeme bilgisi istenmez.", "All Pro features for 7 days. No payment details needed.")
+      : pre ? rL("Satış çok yakında başlıyor. Ön kayıt ödeme değildir, bir yükümlülüğün yok; satış açılınca sana ilk biz yazarız.", "Sales open very soon. Pre-registering is not a payment and commits you to nothing; we'll write to you first when sales open.")
       : payPlan === "lifetime" ? rL("Tek ödeme. Pro sonsuza kadar senin.", "One payment. Pro is yours for good.") : rL("Bir yıl boyunca bütün Pro özellikleri.", "All Pro features for a whole year.");
     return;
   }
@@ -5234,7 +5236,7 @@ async function openPaywall(why){
   $("payWhy").textContent = rL(...(PAY_WHY[why] || PAY_WHY.home));
   if(window.SP_BILLING && SP_BILLING.prices){ try{ const p = await SP_BILLING.prices(); if(p){ if(p.yearly) $("ppYearly").textContent = p.yearly; if(p.monthly) $("ppMonthly").textContent = p.monthly; if(p.lifetime) $("ppLifetime").textContent = p.lifetime; if(p.yearlyPerMonth) $("ppYearlyM").textContent = rL("aylık yalnızca ", "only ") + p.yearlyPerMonth + rL("", " a month"); } }catch(e){} }
   drawPayPlan();
-  if(isPro() && LIC && proCache().trial){ const d = Math.max(0, Math.ceil((Date.parse(proCache().until) - Date.now()) / 864e5)); $("payWhy").textContent = rL("Denemen sürüyor: " + d + " gün kaldı. Süre bitince Pro'yu buradan alabilirsin.", "Your trial is on: " + d + (d === 1 ? " day" : " days") + " left. Get Pro here when it ends."); $("payBuy").textContent = rL("Satın al", "Buy"); $("payBuy").disabled = false; $("paySub").textContent = ""; $("payBox").hidden = false; return; }
+  if(isPro() && LIC && proCache().trial){ const d = Math.max(0, Math.ceil((Date.parse(proCache().until) - Date.now()) / 864e5)); $("payWhy").textContent = rL("Denemen sürüyor: " + d + " gün kaldı. Süre bitince Pro'yu buradan alabilirsin.", "Your trial is on: " + d + (d === 1 ? " day" : " days") + " left. Get Pro here when it ends."); $("payBuy").textContent = SP_BILLING.shop ? rL("Satın al", "Buy") : rL("Ön kayıt yaptır", "Pre-register"); $("payBuy").disabled = false; $("paySub").textContent = SP_BILLING.shop ? "" : rL("Satış çok yakında. Ön kayıt ödeme değildir.", "Sales open very soon. Pre-registering is not a payment."); $("payBox").hidden = false; return; }
   if(isPro()){ $("payWhy").textContent = window.SP_BILLING ? rL("Pro açık. Teşekkürler!", "Pro is on. Thank you!") : rL("Bu sürümde Pro özellikleri açık.", "Pro features are on in this version."); $("payBuy").textContent = rL("Pro açık ✓", "Pro is on ✓"); $("payBuy").disabled = true; $("paySub").textContent = ""; }
   else $("payBuy").disabled = false;
   $("payBox").hidden = false;
@@ -5260,8 +5262,8 @@ document.querySelectorAll("#payBox .pay-plan").forEach(b => b.onclick = () => { 
 $("payBuy").onclick = async () => {
   if(LIC){
     if(SP_BILLING.trialAvailable()){ payDone(await SP_BILLING.startTrial()); return; }
-    try{ await SP_BILLING.purchase(payPlan); }
-    catch(e){ if(e && e.soon) toast(rL("Satın alma çok yakında açılıyor. Lisans anahtarın varsa “Lisans anahtarım var”a dokun.", "Purchases open very soon. If you have a licence key, tap “I have a licence key”.")); }
+    if(!SP_BILLING.shop){ preorder(payPlan); return; }
+    try{ await SP_BILLING.purchase(payPlan); }catch(e){}
     return;
   }
   if(!window.SP_BILLING){ toast(rL("Satın alma, uygulamanın mağaza sürümünde açılacak.", "Purchases open in the store version of the app.")); return; }
@@ -5279,6 +5281,14 @@ $("payRestore").onclick = async () => {
 $("payClose").onclick = $("payLater").onclick = () => { $("payBox").hidden = true; };
 $("payTerms").onclick = () => { $("payBox").hidden = true; openLegal("agb"); };
 $("payPriv").onclick = () => { $("payBox").hidden = true; openLegal("datenschutz"); };
+// ön kayıt: satış açılmadan önce ilgiyi ölçmek için; kişi kendi e-postasını gönderir, biz hiçbir veri toplamayız
+function preorder(plan){
+  const pl = plan === "lifetime" ? rL("Ömür boyu", "Lifetime") : rL("Yıllık", "Yearly");
+  const subj = rL("Ön kayıt: StagePal Pro (", "Pre-registration: StagePal Pro (") + pl + ")";
+  const body = rL("Merhaba,\n\nStagePal Pro (" + pl + ") için ön kayıt yaptırmak istiyorum. Satış açılınca bana haber verin.\n\nKullandığım cihaz: \n", "Hello,\n\nI'd like to pre-register for StagePal Pro (" + pl + "). Let me know when sales open.\n\nThe device I play on: \n");
+  location.href = "mailto:support@stagepal.de?subject=" + encodeURIComponent(subj) + "&body=" + encodeURIComponent(body);
+  setTimeout(() => toast(rL("E-posta açılmadıysa support@stagepal.de adresine “Ön kayıt” yazman yeterli.", "If no email opened, just write “Pre-registration” to support@stagepal.de.")), 900);
+}
 function openLic(){
   $("licH").textContent = rL("Lisans anahtarı", "Licence key");
   $("licP").textContent = rL("Satın aldıktan sonra e-postayla gelen anahtarı buraya yapıştır. E-postadaki bağlantıya dokunursan anahtar kendiliğinden girilir.", "Paste the key from your purchase email here. Tapping the link in the email enters it for you.");
