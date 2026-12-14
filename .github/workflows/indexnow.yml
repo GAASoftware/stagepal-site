@@ -1,0 +1,71 @@
+# Tells Bing (and other IndexNow search engines) which pages changed in this push.
+name: IndexNow
+on:
+  push:
+    branches: [main]
+    paths: ["**.html", "sitemap.xml"]
+  workflow_dispatch:
+    inputs:
+      all:
+        description: "Send every URL in sitemap.xml"
+        type: boolean
+        default: true
+permissions:
+  contents: read
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+      - name: Wait for GitHub Pages to publish
+        run: sleep 120
+      - name: Send changed URLs
+        env:
+          ALL: ${{ github.event_name == 'workflow_dispatch' && inputs.all }}
+          BEFORE: ${{ github.event.before }}
+        run: |
+          python3 - <<'PY'
+          import json, os, re, subprocess, urllib.request
+          HOST = "stagepal.de"
+          KEY = "6668c80f0efb3920bf64b108cb276ed0"
+          sitemap = open("sitemap.xml", encoding="utf-8").read()
+          known = re.findall(r"<loc>(.*?)</loc>", sitemap)
+          if os.environ.get("ALL") == "true":
+              urls = known
+          else:
+              before = os.environ.get("BEFORE") or "HEAD~1"
+              if set(before) == {"0"}:
+                  before = "HEAD~1"
+              names = subprocess.run(["git", "diff", "--name-only", before, "HEAD"],
+                                     capture_output=True, text=True).stdout.split()
+              urls = []
+              for n in names:
+                  if n.startswith("app/") or not n.endswith(".html"):
+                      continue
+                  path = "/" + n
+                  if path.endswith("/index.html"):
+                      path = path[: -len("index.html")]
+                  u = "https://" + HOST + path
+                  for cand in (u, u[:-5] if u.endswith(".html") else u):
+                      if cand in known:
+                          urls.append(cand)
+                          break
+          urls = sorted(set(urls))
+          print("URLs:", *urls, sep="\n  ")
+          if not urls:
+              raise SystemExit(0)
+          body = json.dumps({"host": HOST, "key": KEY,
+                             "keyLocation": f"https://{HOST}/{KEY}.txt",
+                             "urlList": urls}).encode()
+          req = urllib.request.Request("https://api.indexnow.org/indexnow", data=body,
+                                       headers={"Content-Type": "application/json; charset=utf-8"})
+          try:
+              with urllib.request.urlopen(req, timeout=30) as r:
+                  print("IndexNow:", r.status)
+          except urllib.error.HTTPError as e:
+              print("IndexNow:", e.code, e.read().decode()[:300])
+              if e.code not in (200, 202):
+                  raise SystemExit(1)
+          PY
