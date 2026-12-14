@@ -302,7 +302,7 @@ html[data-theme="light"] {
 .lv-pk.down::before { background: #ff3b30; box-shadow: 0 0 1.6cqw #ff3b30, 0 0 3.4cqw rgb(255 59 48 / .6); transition: none; }
 .lv-hint { display: flex; align-items: center; justify-content: center; gap: .5em; margin: -2.4cqw 0 0; font: 500 max(12px, 1.9cqw)/1.3 var(--font-text); color: var(--p-muted); text-align: center; }
 .lv-hint svg { flex: none; color: var(--p-accent); }
-.lv.is-live .lv-hint svg { animation: lvPulse .65s ease-in-out infinite alternate; }
+.lv:is(.is-live, .is-loading) .lv-hint svg { animation: lvPulse .65s ease-in-out infinite alternate; }
 @keyframes lvPulse { to { opacity: .35; } }
 @media (max-width: 639px) { .hero__media--live .lv-top, .hero__media--live .lv-lyr { display: none; } .hero__media--live .lv-scr { aspect-ratio: auto; display: block; } .hero__media--live .lv { gap: 4cqw; } }
 @media (max-width: 639px) { .lv-ped { width: 72cqw; height: 22cqw; padding: 0 2cqw; margin-right: 12cqw; } .lv-pk i { width: 10.4cqw; height: 10.4cqw; } .lv-pk b { font-size: 2.6cqw; } .lv-cable { bottom: 22cqw; right: 22cqw; } }

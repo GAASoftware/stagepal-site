@@ -51,11 +51,23 @@ import { pausable } from "/assets/ui/ui.js";
   const FILL = { 1: 13, 2: 5, 3: 19 };
   let ac = null, out = null, buf = null, loading = null, delta = 0;
   let playing = false, cur = null, loopI = 0, target = 0, raf = 0, lastBeat = -1;
+  let bytes = null;
+  const prefetch = () => bytes || (bytes = fetch("/audio/hero-drums.mp3?v=2").then(r => { if(!r.ok) throw 0; return r.arrayBuffer(); }).catch(e => { bytes = null; throw e; }));
+  // the audio context is made and unlocked inside the tap itself (iPhone and Safari allow sound only there);
+  // "playback" lets the drums sound even when the iPhone's ring/silent switch is on silent
+  function unlock(){
+    const AC = window.AudioContext || window.webkitAudioContext; if(!AC) return false;
+    if(!ac){
+      try{ if(navigator.audioSession) navigator.audioSession.type = "playback"; }catch(e){}
+      ac = new AC(); out = ac.createGain(); out.gain.value = .75; out.connect(ac.destination);
+    }
+    if(ac.state !== "running"){ try{ ac.resume(); }catch(e){} }
+    try{ const s = ac.createBufferSource(); s.buffer = ac.createBuffer(1, 1, 22050); s.connect(ac.destination); s.start(0); }catch(e){}
+    return true;
+  }
   function load(){
     if(loading) return loading;
-    const AC = window.AudioContext || window.webkitAudioContext; if(!AC) return (loading = Promise.reject());
-    ac = new AC(); out = ac.createGain(); out.gain.value = .75; out.connect(ac.destination);
-    loading = fetch("/audio/hero-drums.mp3").then(r => { if(!r.ok) throw 0; return r.arrayBuffer(); })
+    loading = prefetch()
       .then(a => new Promise((ok, no) => { const p = ac.decodeAudioData(a, ok, no); if(p && p.then) p.then(ok, no); }))
       .then(b => {
         buf = b;
@@ -64,7 +76,7 @@ import { pausable } from "/assets/ui/ui.js";
         while(i < n && Math.abs(d[i]) <= SP.thr) i++;
         const x = i / b.sampleRate - SP.onset; delta = Math.abs(x) < .08 ? x : 0;
       });
-    loading.catch(() => { loading = null; });
+    loading.catch(() => { loading = null; bytes = null; });
     return loading;
   }
   // recorded bar r, from `from` seconds into it, sounding at time `when` for `dur` seconds (short crossfades at both ends)
@@ -116,7 +128,6 @@ import { pausable } from "/assets/ui/ui.js";
     raf = requestAnimationFrame(loop);
   }
   function begin(){
-    if(ac.state === "suspended") ac.resume();
     playing = true; sec = 1; pend = 0; target = 0; loopI = 0; lastBeat = -1;
     root.classList.add("is-live");
     playBar(0, ac.currentTime + .08); lights();
@@ -135,15 +146,19 @@ import { pausable } from "/assets/ui/ui.js";
   }
   async function hit(k){
     press(k);
+    if(!unlock()) return;
     if(!live){ live = true; stop(); clearTimeout(startT); sec = 1; pend = 0; beats.forEach(e => e.classList.remove("on")); lights(); }
-    try{ await load(); }catch(e){ return; }
+    if(!buf) root.classList.add("is-loading");
+    try{ await load(); }catch(e){ root.classList.remove("is-loading"); return; }
+    root.classList.remove("is-loading");
+    if(ac.state !== "running"){ try{ await ac.resume(); }catch(e){} }
     if(k === 0){ if(!playing) begin(); else request(3); }
     else if(k === 1) request(1);
     else if(k === 2){ if(!playing) return; request(2); }
     else if(k === 3) halt();
   }
   pads.forEach((p, k) => {
-    p.addEventListener("pointerenter", () => { load().catch(() => {}); }, { once: true });
+    p.addEventListener("pointerenter", () => { prefetch().catch(() => {}); }, { once: true });
     p.addEventListener("click", () => hit(k));
   });
   document.addEventListener("visibilitychange", () => { if(document.hidden){ stop(); halt(); } else start(); });
