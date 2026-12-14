@@ -243,6 +243,12 @@ html.has-intro.intro-skip .intro { animation: introOut .25s ease both; }
 .guide__steps li::before { content: counter(st); width: 28px; height: 28px; border-radius: 50%; background: var(--p-accent); color: var(--p-accent-ink); font-weight: 700; display: grid; place-items: center; font-size: 14px; }
 .guide__more { list-style: none; padding: 0; margin: 0; display: grid; gap: var(--s-3); }
 .guide__diagram { width: 100%; height: auto; display: block; background: #121419; border: 1px solid #262a31; border-radius: 18px; padding: 8px; }
+
+/* ==== tanıtım videosu ==== */
+.sp-vid { align-items: start; row-gap: var(--s-7); }
+.sp-vid__frame { display: grid; justify-items: center; }
+.sp-video { display: block; height: min(72vh, 640px); width: auto; aspect-ratio: 9 / 16; border-radius: 28px; background: #0b0c0f; box-shadow: 0 30px 60px rgb(0 0 0 / .45), 0 0 0 1px rgb(255 255 255 / .06); }
+@media (max-width: 1023px) { .sp-video { height: auto; width: min(100%, 380px); } }
 </style>
 </head><body>
 <div class="intro" aria-hidden="true"><div class="intro__in"><svg class="intro__cj" viewBox="0 0 22 28"><rect width="22" height="28" rx="3" fill="#ffc233"/><circle cx="11" cy="20.5" r="4.3" fill="#1b1e25"/><path d="M13.5 5v8.2a2.6 2.6 0 1 1-1.6-2.4V5z" fill="#1b1e25"/></svg><span class="intro__clip"><span class="intro__w">StagePal</span></span></div></div>
@@ -282,6 +288,13 @@ html.has-intro.intro-skip .intro { animation: introOut .25s ease both; }
           <div class="lv-pad" aria-hidden="true"><span class="lv-pk" data-k="0"><b>1</b></span><span class="lv-pk" data-k="1"><b>2</b></span><span class="lv-pk" data-k="2"><b>3</b></span><span class="lv-pk" data-k="3"><b>4</b></span><span class="lv-pad__s">S</span></div>
         </div>
       </div>
+    </div></div>
+  </section>
+
+  <section class="section" id="video" aria-labelledby="video-h">
+    <div class="wrap"><div class="grid sp-vid">
+      <div class="span-5 stack-4 sp-vid__text"><h2 id="video-h">StagePal in 30 seconds</h2><p class="muted">One key starts the drums, another calls the chorus, and holding a key ends the song. Everything on the screen is the real app; the voice-over is AI-generated and the guitar is a stand-in.</p><a class="btn btn--primary" href="/app/">Open StagePal<svg class="m-arrow" viewBox="0 0 12 12" aria-hidden="true"><path class="m-arrow__stem" d="M1 6h8"/><path class="m-arrow__head" d="M4.5 2.5 8 6l-3.5 3.5"/></svg></a></div>
+      <div class="span-6 start-7 sp-vid__frame"><video class="sp-video" controls playsinline preload="none" width="720" height="1280" poster="/video/poster_en.jpg"><source src="/video/stagepal_en.mp4" type="video/mp4"></video></div>
     </div></div>
   </section>
 

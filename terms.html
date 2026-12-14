@@ -243,6 +243,12 @@ html.has-intro.intro-skip .intro { animation: introOut .25s ease both; }
 .guide__steps li::before { content: counter(st); width: 28px; height: 28px; border-radius: 50%; background: var(--p-accent); color: var(--p-accent-ink); font-weight: 700; display: grid; place-items: center; font-size: 14px; }
 .guide__more { list-style: none; padding: 0; margin: 0; display: grid; gap: var(--s-3); }
 .guide__diagram { width: 100%; height: auto; display: block; background: #121419; border: 1px solid #262a31; border-radius: 18px; padding: 8px; }
+
+/* ==== tanıtım videosu ==== */
+.sp-vid { align-items: start; row-gap: var(--s-7); }
+.sp-vid__frame { display: grid; justify-items: center; }
+.sp-video { display: block; height: min(72vh, 640px); width: auto; aspect-ratio: 9 / 16; border-radius: 28px; background: #0b0c0f; box-shadow: 0 30px 60px rgb(0 0 0 / .45), 0 0 0 1px rgb(255 255 255 / .06); }
+@media (max-width: 1023px) { .sp-video { height: auto; width: min(100%, 380px); } }
 </style>
 </head><body class="legal-page">
 <header class="nav">
