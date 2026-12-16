@@ -1186,9 +1186,23 @@ body{margin:0}
 
 .home .home-set .pro-btn{height:40px;display:inline-flex;align-items:center;gap:6px;padding:0 14px;border-radius:10px;border:1px solid #ffc233;background:rgba(255,194,51,.14);color:var(--gl-tx);font:700 14px var(--f-ui);cursor:pointer;-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px)}
 .home .home-set .pro-btn span{color:#ffc233}
+.home .home-set .pro-btn b{white-space:nowrap}
 .home .home-set .pro-btn:hover{background:rgba(255,194,51,.24)}
 :root[data-theme="light"] .home .home-set .pro-btn{border:1.5px solid #e0a400}:root[data-theme="light"] .home .home-set .pro-btn span{color:#c98a00}
 @media (prefers-color-scheme: light){:root:not([data-theme="dark"]) .home .home-set .pro-btn{border:1.5px solid #e0a400}:root:not([data-theme="dark"]) .home .home-set .pro-btn span{color:#c98a00}}
+:root .home .home-set button.pro-btn.on#proBtn{background:#ffc233;border-color:#ffc233;color:#141414}
+:root .home .home-set button.pro-btn.on#proBtn span{color:#141414}
+:root .home .home-set button.pro-btn.on#proBtn:hover{background:#ffd05c}
+@media (max-width:480px){.home .home-set{flex-wrap:wrap}.home .home-set .langrow{padding:0 2px 0 6px}.home .home-set .langrow > span,.home .home-set .themesw svg{display:none}.home .home-set .langrow select{min-width:88px;padding:0 2px}.home .home-set .pro-btn{padding:0 12px}}
+.probox{align-items:center;text-align:center}
+.pro-tick{width:64px;height:64px;border-radius:50%;background:#ffc233;color:#141414;display:grid;place-items:center;margin-top:8px}
+.pro-h{font:800 26px/1.15 var(--f-display);letter-spacing:-.01em;color:#f1f1ef}
+#proBox .probox .pro-p{margin:-4px 0 0;color:#b9bec7;font-size:15px;line-height:1.45}
+.pro-l{display:grid;grid-template-columns:auto 1fr;gap:10px 18px;width:100%;margin:4px 0;padding:14px 16px;border:1px solid #33373f;border-radius:12px;background:#1b1e24;font-size:15px}
+.pro-l dt{color:#b9bec7;text-align:left}.pro-l dd{margin:0;text-align:right;font-weight:700;color:#f1f1ef;overflow-wrap:anywhere}
+.probox .pay-cta{width:100%}
+.pro-key{border:0;background:none;color:#e8eaee;font:600 13px var(--f-ui);padding:6px 0;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+.pro-key[hidden]{display:none}
 
 /* yeşil ekranda plan durumu (Kayıtlı'nın altında) */
 #rhythm.pedal .pd-lcd{position:relative}
@@ -1607,7 +1621,7 @@ button,[role="button"],.tapbig,#rhythm *{touch-action:manipulation}
   <div class="home-in">
     <header class="home-top">
       <div class="home-brand"><span class="home-logo" aria-hidden="true"><svg viewBox="0 0 48 48" width="40" height="40"><rect width="48" height="48" rx="11" fill="#1b1e25"/><rect x="13" y="8.5" width="22" height="28" rx="3" fill="#ffc233"/><circle cx="24" cy="29" r="4.3" fill="#1b1e25"/><path d="M26.5 13.5v8.2a2.6 2.6 0 1 1-1.6-2.4v-5.8z" fill="#1b1e25"/></svg></span><div class="home-name"><b>StagePal</b><span>Repertuar · Ritim</span></div></div>
-      <div class="setrow home-set"><button type="button" class="pro-btn" id="proBtn"><span aria-hidden="true">★</span> <b>Pro</b></button><label class="langrow"><span aria-hidden="true">🌐</span><select id="langSel" aria-label="Dil / Language" data-noi18n><option value="tr">Türkçe</option><option value="en">English</option></select></label><button class="themesw" id="themeBtn" type="button" role="switch" aria-checked="true" aria-label="Koyu tema" title="Açık / koyu tema">
+      <div class="setrow home-set"><button type="button" class="pro-btn" id="proBtn" data-noi18n><span aria-hidden="true">★</span> <b>Pro</b></button><label class="langrow"><span aria-hidden="true">🌐</span><select id="langSel" aria-label="Dil / Language" data-noi18n><option value="tr">Türkçe</option><option value="en">English</option></select></label><button class="themesw" id="themeBtn" type="button" role="switch" aria-checked="true" aria-label="Koyu tema" title="Açık / koyu tema">
           <svg class="tsun" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
           <span class="ttrack"><span class="tknob"></span></span>
           <svg class="tmoon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg>
@@ -1961,6 +1975,15 @@ button,[role="button"],.tapbig,#rhythm *{touch-action:manipulation}
   <button type="button" class="pay-cta" id="licGo"></button>
   <p class="lic-have" id="licHave" hidden></p>
 </div></div>
+<div class="askwrap" id="proBox" hidden role="dialog" aria-modal="true" aria-labelledby="proH"><div class="askbox paybox probox" data-noi18n>
+  <button type="button" class="pay-x" id="proClose" aria-label="Kapat / Close">×</button>
+  <span class="pro-tick" aria-hidden="true"><svg viewBox="0 0 24 24" width="34" height="34" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>
+  <b class="pro-h" id="proH"></b>
+  <p class="pro-p" id="proP"></p>
+  <dl class="pro-l" id="proL"></dl>
+  <button type="button" class="pay-cta" id="proOk"></button>
+  <button type="button" class="pro-key" id="proKey"></button>
+</div></div>
 <div class="askwrap" id="legalBox" hidden role="dialog" aria-label="Hakkında ve yasal bilgiler"><div class="askbox lgbox">
   <div class="gm-top"><b>Hakkında ve yasal bilgiler</b><button type="button" class="btn" id="lgClose">Kapat</button></div>
   <div class="lg-bar"><div class="chips" id="lgTabs"><button type="button" class="chip" data-t="impressum">Künye</button><button type="button" class="chip" data-t="datenschutz">Gizlilik</button><button type="button" class="chip" data-t="agb">Kullanım koşulları</button><button type="button" class="chip" data-t="lizenzen">Lisanslar</button></div>
@@ -1989,7 +2012,7 @@ button,[role="button"],.tapbig,#rhythm *{touch-action:manipulation}
     catch(e){ try{ return nacl().sign.detached.verify(msg, sig, pub); }catch(e2){ return false; } }
   }
   async function check(key){
-    key = String(key || "").trim().replace(/\s+/g, "");
+    key = String(key || "").trim().replace(/\s+/g, "").replace(/^.*#lisans=/, "");   // bağlantının tamamı yapıştırılsa da olur
     const m = key.match(/^SP1\.([A-Za-z0-9_-]+)\.([A-Za-z0-9_-]+)$/); if(!m) return null;
     const body = ub(m[1]), msg = new Uint8Array(4 + body.length); msg.set(new TextEncoder().encode("SP1."), 0); msg.set(body, 4);
     if(!(await sigOk(msg, ub(m[2])))) return null;
@@ -2021,10 +2044,13 @@ button,[role="button"],.tapbig,#rhythm *{touch-action:manipulation}
     return { active: false, trialUsed: !!u, revoked: wasRevoked };
   }
   // bağlantıyla gelen anahtar: stagepal.de/app/#lisans=SP1....
-  let linkKey = null;
-  try{ const h = decodeURIComponent(location.hash || ""); const i = h.indexOf("lisans="); if(i >= 0){ linkKey = h.slice(i + 7).split("&")[0]; history.replaceState(null, "", location.pathname + location.search); } }catch(e){}
+  function takeLinkKey(){
+    try{ const h = decodeURIComponent(location.hash || ""); const i = h.indexOf("lisans="); if(i >= 0){ const k = h.slice(i + 7).split("&")[0]; history.replaceState(null, "", location.pathname + location.search); return k; } }catch(e){}
+    return null;
+  }
+  const linkKey = takeLinkKey();
   window.SP_BILLING = {
-    mode: "license", linkKey, shop: SHOP, trialDays: TRIAL_DAYS,
+    mode: "license", linkKey, takeLinkKey, shop: SHOP, trialDays: TRIAL_DAYS,
     status,
     trialAvailable: () => !trialStart(),
     async startTrial(){ if(!trialStart()) LSs("sp.trial", new Date().toISOString()); return status(); },
@@ -5203,6 +5229,29 @@ function isPro(){
   return !c.until || Date.parse(c.until) + 7 * 864e5 > Date.now();
 }
 function userSongCount(){ return songs.filter(s => !s.demo).length; }
+// üstteki düğme her sekmede planı söyler: Pro'ya geç / Deneme · gün / Pro açık
+function drawProBtn(free){
+  const b = $("proBtn"); if(!b) return;
+  const c = proCache(), on = !free && !!window.SP_BILLING && !c.trial, tr = !free && !!window.SP_BILLING && !!c.trial;
+  const d = tr && c.until ? Math.max(0, Math.ceil((Date.parse(c.until) - Date.now()) / 864e5)) : 0;
+  b.classList.toggle("on", on);
+  b.firstElementChild.textContent = on ? "✓" : "★";
+  b.querySelector("b").textContent = on ? rL("Pro açık", "Pro active") : tr ? rL("Deneme · " + d + " gün", "Trial · " + d + (d === 1 ? " day" : " days")) : free ? rL("Pro'ya geç", "Go Pro") : "Pro";
+}
+// Pro açıldığında ve Pro açıkken düğmeye basıldığında: kimin, hangi plan, ne zamana kadar
+function openProBox(fresh){
+  const c = proCache();
+  $("proH").textContent = fresh ? rL("Pro etkinleştirildi", "Pro is now active") : rL("Pro açık", "Pro is active");
+  $("proP").textContent = fresh ? rL("Bütün Pro özellikleri bu cihazda açıldı. İyi sahneler!", "All Pro features are unlocked on this device. Have a great show!") : rL("Bütün Pro özellikleri bu cihazda açık.", "All Pro features are unlocked on this device.");
+  const row = (k, v) => { const a = document.createElement("dt"), b = document.createElement("dd"); a.textContent = k; b.textContent = v; return [a, b]; };
+  const L = $("proL"); L.textContent = "";
+  if(c.name) L.append(...row(rL("Lisans sahibi", "Licensed to"), c.name));
+  L.append(...row(rL("Plan", "Plan"), c.lifetime ? rL("Ömür boyu", "Lifetime") : rL("Yıllık", "Yearly")));
+  L.append(...row(c.lifetime || !c.until ? rL("Geçerlilik", "Valid") : rL("Geçerlilik", "Valid until"), c.lifetime || !c.until ? rL("Süresiz", "No end date") : new Date(String(c.until).slice(0, 10) + "T12:00:00").toLocaleDateString(rL("tr-TR", "en-GB"), { day: "numeric", month: "long", year: "numeric" }) + rL(" tarihine kadar", "")));
+  $("proOk").textContent = fresh ? rL("Başla", "Get started") : rL("Tamam", "OK");
+  $("proKey").textContent = rL("Başka bir anahtar gir", "Enter another key"); $("proKey").hidden = !!c.lifetime;
+  $("proBox").hidden = false; $("proOk").focus({ preventScroll: true });
+}
 function updatePro(){
   const free = !isPro();
   document.documentElement.classList.toggle("sp-free", free);
@@ -5211,6 +5260,7 @@ function updatePro(){
       else if(window.SP_BILLING && c.trial && c.until){ const d = Math.max(0, Math.ceil((Date.parse(c.until) - Date.now()) / 864e5)); t = rL("Deneme · " + d + " gün", "Trial · " + d + (d === 1 ? " day" : " days")); }
       else t = "Pro";
       el.textContent = t; el.classList.toggle("free", free); } }
+  drawProBtn(free);
   const chip = $("planChip"); if(!chip) return;
   const show = free || !!window.SP_BILLING; chip.hidden = !show;
   if(!show) return;
@@ -5282,9 +5332,12 @@ function songSizeProblem(body){
 async function payDone(r){
   if(r && r.active){ LS.set("sp.pro", { active: true, until: r.until || null, lifetime: !!r.lifetime, trial: !!r.trial, name: r.name || "", checked: new Date().toISOString() }); }
   updatePro();
+  if(isPro() && r && r.active && !r.trial && LIC){ $("payBox").hidden = true; openProBox(true); return; }
   if(isPro()){ $("payBox").hidden = true; toast(rL("Pro açıldı, iyi sahneler!", "Pro unlocked, have a great show!")); }
 }
-$("proBtn").onclick = () => openPaywall("home");
+$("proBtn").onclick = () => { if(LIC && isPro() && !proCache().trial) openProBox(false); else openPaywall("home"); };
+$("proOk").onclick = $("proClose").onclick = () => { $("proBox").hidden = true; };
+$("proKey").onclick = () => { $("proBox").hidden = true; $("payRestore").click(); };
 document.querySelectorAll("#payBox .pay-plan").forEach(b => b.onclick = () => { payPlan = b.dataset.plan; drawPayPlan(); if(isPro()){ $("payBuy").textContent = rL("Pro açık ✓", "Pro is on ✓"); $("paySub").textContent = ""; } });
 $("payBuy").onclick = async () => {
   if(LIC){
@@ -5336,7 +5389,14 @@ async function activateLic(key){
 }
 $("licClose").onclick = () => { $("licBox").hidden = true; };
 $("licGo").onclick = () => activateLic($("licIn").value);
-if(LIC && SP_BILLING.linkKey) setTimeout(async () => { const r = await activateLic(SP_BILLING.linkKey); if(r !== true) toast(r); }, 600);
+// hata küçük bir bildirimde kaybolmasın: lisans penceresi mesajla birlikte açılır
+async function activateFromLink(key){
+  const r = await activateLic(key);
+  if(r !== true){ $("payBox").hidden = true; openLic(); $("licIn").value = key; $("licMsg").textContent = r; }
+}
+if(LIC && SP_BILLING.linkKey) setTimeout(() => activateFromLink(SP_BILLING.linkKey), 600);
+// StagePal zaten açıkken bağlantıya dokunulursa sayfa yeniden yüklenmez, sadece adresin # kısmı değişir
+if(LIC && SP_BILLING.takeLinkKey) addEventListener("hashchange", () => { const k = SP_BILLING.takeLinkKey(); if(k) activateFromLink(k); });
 // mağaza sürümünde açılışta aboneliği sessizce doğrula (internet varsa)
 if(window.SP_BILLING && SP_BILLING.status){ SP_BILLING.status().then(r => { if(r && r.revoked) setTimeout(() => toast(rL("Bu lisans anahtarı iptal edildi. Bir yanlışlık varsa support@stagepal.de adresine yaz.", "This licence key was revoked. If this is a mistake, write to support@stagepal.de.")), 1500);
   if(r){ LS.set("sp.pro", { active: !!r.active, until: r.until || null, lifetime: !!r.lifetime, trial: !!r.trial, name: r.name || "", checked: new Date().toISOString() }); updatePro(); } }).catch(() => {}); }
