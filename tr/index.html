@@ -348,6 +348,9 @@ html[data-theme="light"] {
   .sp-vid .sp-photo { grid-column: 4 / span 5; height: min(72vh, 640px); width: auto; aspect-ratio: 3 / 4; justify-self: start; }
   .sp-vid .sp-vid__frame { grid-column: 9 / span 4; }
 }
+.sp-photo { position: relative; }
+.sp-photo__tag { position: absolute; right: 10px; bottom: 10px; padding: 3px 8px; border-radius: 6px; background: rgb(0 0 0 / .55); color: #fff; font: 500 11px/1.3 var(--font-text); letter-spacing: .01em; pointer-events: none; }
+.frame.sp-photo > .sp-photo__tag { position: absolute; inset: auto 10px 10px auto; width: auto; height: auto; margin: 0; z-index: 2; }
 </style>
 </head><body>
 <div class="intro" aria-hidden="true"><div class="intro__in"><svg class="intro__cj" viewBox="0 0 22 28"><rect width="22" height="28" rx="3" fill="#ffc233"/><circle cx="11" cy="20.5" r="4.3" fill="#1b1e25"/><path d="M13.5 5v8.2a2.6 2.6 0 1 1-1.6-2.4V5z" fill="#1b1e25"/></svg><span class="intro__clip"><span class="intro__w">StagePal</span></span></div></div>
@@ -404,7 +407,7 @@ html[data-theme="light"] {
   <section class="section" id="video" aria-labelledby="video-h" style="--hm: 2">
     <div class="wrap"><div class="grid sp-vid">
       <div class="stack-4 sp-vid__text"><h2 id="video-h">Sahne arkadaşın StagePal</h2><p class="muted">Tempoyu sen belirle, ritim enstrümanını sen seç; kontrol hep sende. Bir tuşla bateri girer, bir dokunuşla nakarata geçersin, basılı tutunca şarkı biter. İster sahnede, ister kayıtta, ister canlı yayında.</p><a class="btn btn--primary" href="/app/">StagePal'ı aç<svg class="m-arrow" viewBox="0 0 12 12" aria-hidden="true"><path class="m-arrow__stem" d="M1 6h8"/><path class="m-arrow__head" d="M4.5 2.5 8 6l-3.5 3.5"/></svg></a></div>
-      <div class="span-5 start-4 frame sp-photo"><img class="frame__img" src="/img/photo_gig_tr.webp" alt="Sahnede gitarist, mikrofon sehpasındaki tablette StagePal'da şarkı sözleri ve akorlar, yerde ayak pedalı" loading="lazy" width="864" height="1152" srcset="/img/photo_gig_tr-480.webp 480w, /img/photo_gig_tr-800.webp 800w, /img/photo_gig_tr.webp 864w" sizes="(max-width: 639px) 720px, 640px"></div>
+      <div class="span-5 start-4 frame sp-photo"><img class="frame__img" src="/img/photo_gigr_tr.webp" alt="Temsili görüntü: sahnede gitarist, sehpadaki tablette şarkı sözleri ve akorlar, yerde ayak pedalı" loading="lazy" width="864" height="1152" srcset="/img/photo_gigr_tr-480.webp 480w, /img/photo_gigr_tr-800.webp 800w, /img/photo_gigr_tr.webp 864w" sizes="(max-width: 639px) 720px, 640px"><span class="sp-photo__tag">Temsili görüntü</span></div>
       <div class="span-4 start-9 sp-vid__frame"><video class="sp-video" controls playsinline preload="none" width="720" height="1280" poster="/video/poster_tr.jpg"><source src="/video/stagepal_tr.mp4" type="video/mp4"></video></div>
     </div></div>
   </section>
@@ -446,7 +449,7 @@ html[data-theme="light"] {
     <div class="wrap">
       <div class="grid grid--top">
         <div class="span-5 stack-6"><h2 id="studio-h">Ritim stüdyosu: kendi davul ritmini yaz</h2><p class="t-lead">Giriş, kıta, nakarat, dolgu ve bitişi yaz. Her vuruşun şiddetini yukarı ya da aşağı sürükle, kanallarına ad ver ve bütün akışı dinle.</p><ul class="plain-facts"><li>Kajon ve bateri sesleri</li><li>9/8 ve 7/8 gibi aksak usuller</li><li>Ses dosyalarından kendi seslerin</li></ul><a class="link" href="#pricing">Fiyatları gör</a></div>
-        <div class="frame sp-photo sp-photo--studio span-6 start-7"><img class="frame__img" src="/img/photo_lab_tr.webp" alt="Stüdyoda gitarist, tablette StagePal ritim stüdyosunda vuruş giriyor" loading="lazy" width="864" height="1152" srcset="/img/photo_lab_tr-480.webp 480w, /img/photo_lab_tr-800.webp 800w, /img/photo_lab_tr.webp 864w" sizes="(max-width: 639px) 720px, 640px"></div>
+        <div class="frame sp-photo sp-photo--studio span-6 start-7"><img class="frame__img" src="/img/photo_labr_tr.webp" alt="Temsili görüntü: stüdyoda gitarist tablette ritim vuruşları giriyor" loading="lazy" width="864" height="1152" srcset="/img/photo_labr_tr-480.webp 480w, /img/photo_labr_tr-800.webp 800w, /img/photo_labr_tr.webp 864w" sizes="(max-width: 639px) 720px, 640px"><span class="sp-photo__tag">Temsili görüntü</span></div>
       </div>
     </div>
   </section>
