@@ -334,17 +334,19 @@ html[data-theme="light"] {
 /* sahne ve stüdyo fotoğrafları */
 .sp-photo { aspect-ratio: 3 / 4; overflow: hidden; }
 .sp-photo .frame__img { width: 100%; height: 100%; object-fit: cover; }
-.sp-vid .sp-photo { height: min(72vh, 640px); width: auto; justify-self: stretch; }
-.sp-vid .sp-photo { aspect-ratio: auto; }
+.sp-vid .sp-photo { aspect-ratio: 3 / 4; height: auto; align-self: start; }
 .sp-photo--studio { aspect-ratio: 1 / 1; }
 .sp-photo--studio .frame__img { object-position: 50% 72%; }
-@media (max-width: 1023px) { .sp-vid .sp-photo { height: auto; aspect-ratio: 3 / 4; } }
 .sp-vid__text { grid-column: 1 / span 4; }
 @media (max-width: 1023px) { .sp-vid__text { grid-column: 1 / -1; } }
 @media (max-width: 767px) {
-  #video .sp-vid { flex: 1 0 auto; grid-template-rows: auto 1fr auto; row-gap: var(--s-6); }
-  #video .sp-photo { aspect-ratio: auto; height: auto; min-height: 300px; align-self: stretch; }
+  #video .sp-vid { row-gap: var(--s-6); flex: 1 0 auto; align-content: space-between; }
   #video .sp-video { width: min(100%, 300px); }
+}
+@media (min-width: 1024px) {
+  .sp-vid__text { grid-column: 1 / span 3; }
+  .sp-vid .sp-photo { grid-column: 4 / span 5; height: min(72vh, 640px); width: auto; aspect-ratio: 3 / 4; justify-self: start; }
+  .sp-vid .sp-vid__frame { grid-column: 9 / span 4; }
 }
 </style>
 </head><body>
@@ -402,7 +404,7 @@ html[data-theme="light"] {
   <section class="section" id="video" aria-labelledby="video-h" style="--hm: 2">
     <div class="wrap"><div class="grid sp-vid">
       <div class="stack-4 sp-vid__text"><h2 id="video-h">Your stage partner</h2><p class="muted">You set the tempo, you pick the rhythm instrument, you stay in control. One key brings in the drums, one tap calls the chorus, a hold ends the song. On stage, in the studio or on a live stream.</p><a class="btn btn--primary" href="/app/">Open StagePal<svg class="m-arrow" viewBox="0 0 12 12" aria-hidden="true"><path class="m-arrow__stem" d="M1 6h8"/><path class="m-arrow__head" d="M4.5 2.5 8 6l-3.5 3.5"/></svg></a></div>
-      <div class="span-4 start-5 frame sp-photo"><img class="frame__img" src="/img/photo_stage_en.webp" alt="Guitarist on stage with StagePal showing lyrics and chords on a tablet stand, a foot pedal on the floor" loading="lazy" width="864" height="1152" srcset="/img/photo_stage_en-480.webp 480w, /img/photo_stage_en-800.webp 800w, /img/photo_stage_en.webp 864w" sizes="(max-width: 639px) 720px, 640px"></div>
+      <div class="span-5 start-4 frame sp-photo"><img class="frame__img" src="/img/photo_live_en.webp" alt="Guitarist on stage with StagePal showing lyrics and chords on a tablet stand, a foot pedal on the floor" loading="lazy" width="864" height="1152" srcset="/img/photo_live_en-480.webp 480w, /img/photo_live_en-800.webp 800w, /img/photo_live_en.webp 864w" sizes="(max-width: 639px) 720px, 640px"></div>
       <div class="span-4 start-9 sp-vid__frame"><video class="sp-video" controls playsinline preload="none" width="720" height="1280" poster="/video/poster_en.jpg"><source src="/video/stagepal_en.mp4" type="video/mp4"></video></div>
     </div></div>
   </section>
@@ -444,7 +446,7 @@ html[data-theme="light"] {
     <div class="wrap">
       <div class="grid grid--top">
         <div class="span-5 stack-6"><h2 id="studio-h">A rhythm studio for your own rhythms</h2><p class="t-lead">Write the intro, verse, chorus, fill and ending. Drag each hit's velocity up or down, name your channels and play the whole flow.</p><ul class="plain-facts"><li>Cajon and drum kit sounds</li><li>Odd meters like 9/8 and 7/8</li><li>Your own sounds from audio files</li></ul><a class="link" href="#pricing">See the pricing</a></div>
-        <div class="frame sp-photo sp-photo--studio span-6 start-7"><img class="frame__img" src="/img/photo_studio_en.webp" alt="Guitarist in a studio placing hits in the StagePal rhythm studio on a tablet" loading="lazy" width="864" height="1152" srcset="/img/photo_studio_en-480.webp 480w, /img/photo_studio_en-800.webp 800w, /img/photo_studio_en.webp 864w" sizes="(max-width: 639px) 720px, 640px"></div>
+        <div class="frame sp-photo sp-photo--studio span-6 start-7"><img class="frame__img" src="/img/photo_lab_en.webp" alt="Guitarist in a studio placing hits in the StagePal rhythm studio on a tablet" loading="lazy" width="864" height="1152" srcset="/img/photo_lab_en-480.webp 480w, /img/photo_lab_en-800.webp 800w, /img/photo_lab_en.webp 864w" sizes="(max-width: 639px) 720px, 640px"></div>
       </div>
     </div>
   </section>

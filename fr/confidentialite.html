@@ -334,17 +334,19 @@ html[data-theme="light"] {
 /* sahne ve stüdyo fotoğrafları */
 .sp-photo { aspect-ratio: 3 / 4; overflow: hidden; }
 .sp-photo .frame__img { width: 100%; height: 100%; object-fit: cover; }
-.sp-vid .sp-photo { height: min(72vh, 640px); width: auto; justify-self: stretch; }
-.sp-vid .sp-photo { aspect-ratio: auto; }
+.sp-vid .sp-photo { aspect-ratio: 3 / 4; height: auto; align-self: start; }
 .sp-photo--studio { aspect-ratio: 1 / 1; }
 .sp-photo--studio .frame__img { object-position: 50% 72%; }
-@media (max-width: 1023px) { .sp-vid .sp-photo { height: auto; aspect-ratio: 3 / 4; } }
 .sp-vid__text { grid-column: 1 / span 4; }
 @media (max-width: 1023px) { .sp-vid__text { grid-column: 1 / -1; } }
 @media (max-width: 767px) {
-  #video .sp-vid { flex: 1 0 auto; grid-template-rows: auto 1fr auto; row-gap: var(--s-6); }
-  #video .sp-photo { aspect-ratio: auto; height: auto; min-height: 300px; align-self: stretch; }
+  #video .sp-vid { row-gap: var(--s-6); flex: 1 0 auto; align-content: space-between; }
   #video .sp-video { width: min(100%, 300px); }
+}
+@media (min-width: 1024px) {
+  .sp-vid__text { grid-column: 1 / span 3; }
+  .sp-vid .sp-photo { grid-column: 4 / span 5; height: min(72vh, 640px); width: auto; aspect-ratio: 3 / 4; justify-self: start; }
+  .sp-vid .sp-vid__frame { grid-column: 9 / span 4; }
 }
 </style>
 </head><body class="legal-page">
