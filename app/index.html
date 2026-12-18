@@ -2442,7 +2442,13 @@ window.spReadQR = (() => { let J = null; return () => J || (J = (() => { var __j
     if(!d || d.format !== "stagepal-yedek" || !Array.isArray(d.songs)){ toast(isEn() ? "This is not a StagePal backup" : "Bu bir StagePal yedeği değil"); return; }
     const have = (await all("songs")).length, nSet = Array.isArray(d.sessetleri) ? d.sessetleri.length : 0;
     const msg = isEn() ? d.songs.length + " songs will be loaded. Songs with the same name are replaced, your other songs stay. Continue?" : d.songs.length + " şarkı yüklenecek. Aynı adlı şarkılar yedektekiyle değiştirilir, diğer şarkıların kalır. Devam edilsin mi?";
-    if(have && d.songs.length && !confirm(msg)) return;
+    // uygulamanın kendi onay penceresi: iPad'de (özellikle ana ekrandaki uygulamada) tarayıcının confirm() penceresi açılmadan "hayır" dönebiliyor
+    if(have && d.songs.length){
+      const yes = typeof window.ask === "function"
+        ? (await window.ask(msg, [{ t: isEn() ? "Load" : "Yükle", k: true, c: "pri" }, { t: isEn() ? "Cancel" : "Vazgeç", k: false }])) === true
+        : confirm(msg);
+      if(!yes) return;
+    }
     for(const c of COLS) if(Array.isArray(d[c])) for(const x of d[c]){ const { id, ...rest } = x; if(id){ await putK(c + "/" + id, rest); if(SYNC_COLS.includes(c)) await mark(c + "/" + id, false); } }
     // deneme süresi: yedekteki başlangıç daha eskiyse o geçerli olur (veriyi silip yedekten yükleyerek deneme sıfırlanmaz)
     if(d.deneme) try{
@@ -2457,7 +2463,11 @@ window.spReadQR = (() => { let J = null; return () => J || (J = (() => { var __j
     const $ = id => document.getElementById(id);
     $("bkExport").onclick = () => doExport().catch(e => { console.error(e); toast((isEn() ? "Backup failed" : "Yedek alınamadı") + (e && (e.message || e.errorMessage) ? ": " + (e.message || e.errorMessage) : "")); });
     $("bkImport").onclick = () => $("bkFile").click();
-    $("bkFile").onchange = e => { const f = e.target.files[0]; e.target.value = ""; if(f) doImport(f); };
+    $("bkFile").onchange = e => {
+      const f = e.target.files && e.target.files[0]; if(!f) return;
+      doImport(f).catch(err => { console.error(err); toast((isEn() ? "Backup couldn't be loaded" : "Yedek yüklenemedi") + (err && err.message ? ": " + err.message : "")); })
+        .finally(() => { e.target.value = ""; });
+    };
   });
 })();
 </script>
@@ -6176,6 +6186,7 @@ function ask(msg, buttons){
     $("askBox").hidden = false; box.lastChild && box.firstChild.focus();
   });
 }
+window.ask = ask;   // yedekten yüklemede de kullanılıyor (tools/shim.html)
 function askText(msg, placeholder, okLabel, value, maxLen){
   return new Promise(res => {
     $("askMsg").textContent = msg; const box = $("askBtns"); box.textContent = "";
