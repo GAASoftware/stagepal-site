@@ -1202,6 +1202,11 @@ body{margin:0}
 .pro-l dt{color:#b9bec7;text-align:left}.pro-l dd{margin:0;text-align:right;font-weight:700;color:#f1f1ef;overflow-wrap:anywhere}
 .probox .pay-cta{width:100%}
 #proBox .probox .pro-dev{margin:0;font-size:14px}
+.pro-sync{width:100%;display:grid;grid-template-columns:1fr auto;gap:6px 12px;align-items:center;padding:12px 14px;border:1px solid #33373f;border-radius:12px;background:#1b1e24;text-align:left}
+.pro-sync[hidden]{display:none}
+.pro-sync div{display:flex;flex-direction:column;gap:2px}.pro-sync b{color:#f1f1ef;font-size:14px}.pro-sync span{color:#ffc233;font-size:13px;font-weight:600}
+#proBox .pro-sync p{grid-column:1/-1;margin:0;color:#b9bec7;font-size:13px;line-height:1.45}
+#proBox .pro-sync .btn{min-height:40px;padding:0 14px;border-radius:10px;border:1px solid #4a4f59;background:transparent;color:#f1f1ef;font:600 13px var(--f-ui);cursor:pointer}
 #devBox .probox .pro-p{margin:-4px 0 0;color:#b9bec7;font-size:15px;line-height:1.5}
 #devBox .lic-msg:empty{display:none}
 .probox .pay-cta:disabled{opacity:.55}
@@ -1960,6 +1965,7 @@ button,[role="button"],.tapbig,#rhythm *{touch-action:manipulation}
     <li><i>✓</i><span>Kendi ritmini yaz, kendi seslerini kullan</span></li>
     <li><i>✓</i><span>Transpoze: şarkıyı tek dokunuşla istediğin tona taşı</span></li>
     <li><i>✓</i><span>Sınırsız şarkı ve repertuar</span></li>
+    <li><i>✓</i><span>Repertuarın 3 cihazında, otomatik eşitlenir</span></li>
   </ul>
   <div class="pay-plans" role="radiogroup" aria-label="Plan">
     <button type="button" class="pay-plan" data-plan="yearly" role="radio"><em class="pay-badge">En avantajlı</em><b>Yıllık</b><span class="pay-price" id="ppYearly">19,99 €</span><small id="ppYearlyM">aylık yalnızca 1,67 €</small></button>
@@ -1986,6 +1992,7 @@ button,[role="button"],.tapbig,#rhythm *{touch-action:manipulation}
   <p class="pro-p" id="proP"></p>
   <dl class="pro-l" id="proL"></dl>
   <p class="pro-p pro-dev" id="proDev" hidden></p>
+  <div class="pro-sync" id="proSync" hidden><div><b id="proSyncT"></b><span id="proSyncS"></span></div><button type="button" class="btn" id="proSyncB"></button><p id="proSyncP"></p></div>
   <button type="button" class="pay-cta" id="proOk"></button>
   <button type="button" class="pro-key" id="proKey"></button>
 </div></div>
@@ -2097,6 +2104,9 @@ button,[role="button"],.tapbig,#rhythm *{touch-action:manipulation}
     // cihaz sınırı doluyken "Bu cihazda kullan": en uzun süredir açılmayan cihazın yerine geçer
     async useHere(){ const d = await syncDevice(LSg("sp.lic"), true); if(!d) throw { offline: true }; return status(); },
     devices: () => DEVICES ? devInfo() : null,
+    async refreshDevices(){ const k = LSg("sp.lic"); if(DEVICES && k && navigator.onLine !== false) await syncDevice(k); return devInfo(); },
+    // eşitleme için: sunucu adresi, lisans ve cihaz numarası (deneme ve ücretsiz planda yok)
+    syncCtx: () => { const k = LSg("sp.lic"), d = devInfo(); return DEVICES && k && !(d && d.ok === false) ? { url: DEVICES, key: k, dev: devId() } : null; },
     licenseKey: () => LSg("sp.lic"),
     async purchase(plan){
       if(!SHOP) throw { soon: true };
@@ -2140,14 +2150,139 @@ button,[role="button"],.tapbig,#rhythm *{touch-action:manipulation}
           return {
             id,
             get: () => getK(k).then(v => ({ id, exists: v !== undefined, data: () => v })),
-            set: d => putK(k, JSON.parse(JSON.stringify(d))).then(() => emit(col)),
-            update: d => getK(k).then(v => { if(v === undefined) throw new Error("not-found"); return putK(k, Object.assign({}, v, JSON.parse(JSON.stringify(d)))); }).then(() => emit(col)),
-            delete: () => delK(k).then(() => emit(col))
+            set: d => putK(k, JSON.parse(JSON.stringify(d))).then(() => SYNC_COLS.includes(col) && mark(k, false)).then(() => emit(col)),
+            update: d => getK(k).then(v => { if(v === undefined) throw new Error("not-found"); return putK(k, Object.assign({}, v, JSON.parse(JSON.stringify(d)))); }).then(() => SYNC_COLS.includes(col) && mark(k, false)).then(() => emit(col)),
+            delete: () => delK(k).then(() => SYNC_COLS.includes(col) && mark(k, true)).then(() => emit(col))
           };
         }
       };
     }
   };
+
+  /* ===== cihazlar arası eşitleme (Pro lisansı): şarkılar, repertuarlar, kendi ritimler =====
+     Her kayıt cihazda AES-GCM ile şifrelenir; sunucuya karıştırılmış bir ad, zaman ve şifreli metin gider.
+     İnternet yoksa hiçbir şey beklemez: değişiklikler sırada durur, bağlantı gelince gönderilir. */
+  const SYNC_COLS = ["songs", "repertuarlar", "ritimler"];
+  const allP = pre => open().then(d => new Promise((ok, no) => {
+    const out = [], r = d.transaction(ST).objectStore(ST).openCursor(IDBKeyRange.bound(pre, pre + "\uffff"));
+    r.onsuccess = () => { const c = r.result; if(c){ out.push({ k: String(c.key).slice(pre.length), v: c.value }); c.continue(); } else ok(out); };
+    r.onerror = () => no(r.error);
+  }));
+  const LSG = k => { try{ return localStorage.getItem(k); }catch(e){ return null; } };
+  const LSS = (k, v) => { try{ v == null ? localStorage.removeItem(k) : localStorage.setItem(k, String(v)); }catch(e){} };
+  const SY = { busy: false, again: false, timer: null, state: "off", at: +(LSG("sp.syncAt") || 0) };
+  const setState = s => { SY.state = s; if(s === "ok"){ SY.at = Date.now(); LSS("sp.syncAt", SY.at); } try{ dispatchEvent(new CustomEvent("spsync", { detail: { state: s, at: SY.at } })); }catch(e){} };
+  const syncOn = () => LSG("sp.syncOff") !== "1";
+  const ctx = () => window.SP_BILLING && SP_BILLING.syncCtx && syncOn() ? SP_BILLING.syncCtx() : null;
+  async function mark(k, del){ const t = Date.now(), old = await getK("_sync/out/" + k), base = old ? (old.base || 0) : ((await getK("_sync/t/" + k)) || 0); await putK("_sync/out/" + k, { t, del: !!del, base }); await putK("_sync/t/" + k, t); later(4000); }
+  const later = ms => { clearTimeout(SY.timer); SY.timer = setTimeout(() => syncNow(), ms); };
+  const te = new TextEncoder(), td = new TextDecoder();
+  const b64u = u => { let s = ""; for(let i = 0; i < u.length; i += 32768) s += String.fromCharCode.apply(null, u.subarray(i, i + 32768)); return btoa(s).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, ""); };
+  const ub64 = s => { s = s.replace(/-/g, "+").replace(/_/g, "/"); while(s.length % 4) s += "="; return Uint8Array.from(atob(s), c => c.charCodeAt(0)); };
+  let KK = null;
+  async function keys(lic){
+    if(KK && KK.lic === lic) return KK;
+    const base = await crypto.subtle.importKey("raw", await crypto.subtle.digest("SHA-256", te.encode("stagepal-sync-v1|" + lic)), "HKDF", false, ["deriveKey"]);
+    const hk = info => ({ name: "HKDF", hash: "SHA-256", salt: te.encode("stagepal"), info: te.encode(info) });
+    const aes = await crypto.subtle.deriveKey(hk("aes"), base, { name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]);
+    const mac = await crypto.subtle.deriveKey(hk("mac"), base, { name: "HMAC", hash: "SHA-256", length: 256 }, false, ["sign"]);
+    return KK = { lic, aes, mac };
+  }
+  const kname = async (K, k) => b64u(new Uint8Array(await crypto.subtle.sign("HMAC", K.mac, te.encode(k))));
+  async function seal(K, o){ const iv = crypto.getRandomValues(new Uint8Array(12)); return b64u(iv) + "." + b64u(new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv }, K.aes, te.encode(JSON.stringify(o))))); }
+  async function unseal(K, s){ const [a, b] = String(s).split("."); return JSON.parse(td.decode(await crypto.subtle.decrypt({ name: "AES-GCM", iv: ub64(a) }, K.aes, ub64(b)))); }
+  async function post(c, body){
+    const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 30000);
+    try{
+      const r = await fetch(c.url + "/sync", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(Object.assign({ key: c.key, dev: c.dev }, body)), signal: ctl.signal });
+      const j = await r.json().catch(() => ({}));
+      if(!r.ok) throw { state: r.status === 403 && j.error === "device" ? "device" : r.status === 413 ? "full" : r.status === 403 ? "off" : "err" };
+      return j;
+    }finally{ clearTimeout(t); }
+  }
+  const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+  async function apply(K, rows, touched){
+    for(const r of rows){
+      let o; try{ o = await unseal(K, r.d); }catch(e){ continue; }
+      const k = String(o && o.k || ""), col = k.split("/")[0];
+      if(!SYNC_COLS.includes(col) || k.length <= col.length + 1) continue;
+      if(o.v && o.v.demo) continue;   // örnek şarkılar her cihazın kendisine ait
+      const lt = (await getK("_sync/t/" + k)) || 0, pend = await getK("_sync/out/" + k);
+      // başka cihazda, buradakiyle aynı anda (internetsizken) yapılmış bir değişiklik mi?
+      const both = !!pend && pend.t > 1 && col === "songs" && r.t > (pend.base || 0);
+      const copyOf = async (v, src) => {
+        const nid = src.slice(6) + "-" + Math.random().toString(36).slice(2, 7), en = LSG("sp.lang") === '"en"';
+        await putK("songs/" + nid, Object.assign({}, v, { title: (v.title || "") + (en ? " (copy)" : " (kopya)") }));
+        await mark("songs/" + nid, false); SY.again = true;
+      };
+      if(pend && pend.t > r.t){
+        // buradaki daha yeni ve kazanıyor; öbür cihazdaki sürüm kaybolmasın, kopya olarak kalsın
+        if(both && o.v && !r.del){ const mine = await getK(k); if(!same(mine, o.v)){ await copyOf(o.v, k); touched.add(col); } }
+        continue;
+      }
+      if(r.t <= lt) continue;
+      if(both){
+        // aynı şarkı başka cihazda daha yeni değişmiş ama buradaki değişiklik henüz gitmemiş: buradaki kaybolmasın, kopya olarak kalsın
+        const mine = await getK(k);
+        if(mine && !same(mine, o.v)) await copyOf(mine, k);
+      }
+      if(r.del || o.v === undefined || o.v === null) await delK(k); else await putK(k, o.v);
+      await putK("_sync/t/" + k, r.t);
+      if(pend) await delK("_sync/out/" + k);
+      touched.add(col);
+    }
+  }
+  async function syncNow(){
+    const c = ctx();
+    if(!c){ setState(syncOn() ? "off" : "paused"); return; }
+    if(navigator.onLine === false){ setState("offline"); return; }
+    if(SY.busy){ SY.again = true; return; }
+    SY.busy = true; setState("busy");
+    const touched = new Set();
+    try{
+      const K = await keys(c.key);
+      if(LSG("sp.syncLic") !== c.key){
+        // bu lisansla bu cihazda ilk eşitleme: cihazdaki her şey sıraya girer; başka cihazdaki sürüm daha yeniyse o kazanır
+        for(const col of SYNC_COLS) for(const x of await all(col)){ if(x.data && x.data.demo) continue; const k = col + "/" + x.id; if(!(await getK("_sync/out/" + k))) await putK("_sync/out/" + k, { t: 1, del: false }); }
+        LSS("sp.syncSeq", 0);
+      }
+      let since = +(LSG("sp.syncSeq") || 0);
+      // önce öbür cihazlardan gelenler okunur: aynı anda değişen bir şarkı sunucuda üzerine yazılmadan görülsün
+      { let j; do{ j = await post(c, { since, push: [] }); await apply(K, j.pull || [], touched); since = j.seq || since; }while(j.more); LSS("sp.syncSeq", since); }
+      const out = await allP("_sync/out/");
+      for(let i = 0; i < out.length || i === 0; ){
+        const batch = [], sent = []; let size = 0;
+        while(i < out.length && batch.length < 150 && size < 3000000){
+          const { k, v: m } = out[i++], col = k.split("/")[0];
+          if(!SYNC_COLS.includes(col)){ await delK("_sync/out/" + k); continue; }
+          const val = m.del ? undefined : await getK(k);
+          if(val && val.demo){ await delK("_sync/out/" + k); continue; }
+          const d = await seal(K, { k, v: val });
+          batch.push({ k: await kname(K, k), t: m.t, del: val === undefined, d }); sent.push([k, m.t]); size += d.length;
+        }
+        let j = await post(c, { since, push: batch });
+        await apply(K, j.pull || [], touched); since = j.seq || since;
+        while(j.more){ j = await post(c, { since, push: [] }); await apply(K, j.pull || [], touched); since = j.seq || since; }
+        // gönderilenler sıradan ancak bütün yenilikler okunduktan sonra çıkar: çakışma varsa yukarıda kopya alınmış olur
+        for(const [k, t] of sent){ const now = await getK("_sync/out/" + k); if(now && now.t === t) await delK("_sync/out/" + k); }
+        LSS("sp.syncSeq", since);
+        if(i >= out.length) break;
+      }
+      LSS("sp.syncLic", c.key);
+      setState("ok");
+    }catch(e){ setState(e && e.state || "err"); }
+    finally{
+      SY.busy = false;
+      for(const col of touched) emit(col).catch(() => {});
+      if(SY.again){ SY.again = false; later(1500); }
+    }
+  }
+  window.spSync = { now: syncNow, state: () => ({ state: SY.state, at: SY.at, on: syncOn() }),
+    setOn(on){ LSS("sp.syncOff", on ? null : "1"); if(on) syncNow(); else setState("paused"); } };
+  addEventListener("online", () => later(1000));
+  document.addEventListener("visibilitychange", () => { if(!document.hidden && Date.now() - SY.at > 60000) later(800); });
+  setInterval(() => { if(!document.hidden) syncNow(); }, 5 * 60000);
+  addEventListener("load", () => setTimeout(syncNow, 3000));
   window.claude = { use: async n => n === "db" ? local : n === "user" ? { can: async () => true } : null };
   try{ navigator.storage && navigator.storage.persist && navigator.storage.persist(); }catch(e){}
   /* dosya kaydetme: Android uygulamasında paylaşma penceresiyle (Drive, Dosyalar, WhatsApp…), tarayıcıda indirme */
@@ -2183,7 +2318,7 @@ button,[role="button"],.tapbig,#rhythm *{touch-action:manipulation}
     const have = (await all("songs")).length, nSet = Array.isArray(d.sessetleri) ? d.sessetleri.length : 0;
     const msg = isEn() ? d.songs.length + " songs will be loaded. Songs with the same name are replaced, your other songs stay. Continue?" : d.songs.length + " şarkı yüklenecek. Aynı adlı şarkılar yedektekiyle değiştirilir, diğer şarkıların kalır. Devam edilsin mi?";
     if(have && d.songs.length && !confirm(msg)) return;
-    for(const c of COLS) if(Array.isArray(d[c])) for(const x of d[c]){ const { id, ...rest } = x; if(id) await putK(c + "/" + id, rest); }
+    for(const c of COLS) if(Array.isArray(d[c])) for(const x of d[c]){ const { id, ...rest } = x; if(id){ await putK(c + "/" + id, rest); if(SYNC_COLS.includes(c)) await mark(c + "/" + id, false); } }
     // deneme süresi: yedekteki başlangıç daha eskiyse o geçerli olur (veriyi silip yedekten yükleyerek deneme sıfırlanmaz)
     if(d.deneme) try{
       const when = v => { if(!v) return NaN; try{ const x = JSON.parse(v); if(typeof x === "string") return Date.parse(x); }catch(e){} return Date.parse(v); };
@@ -5278,6 +5413,7 @@ function drawProBtn(free){
   b.querySelector("b").textContent = on ? rL("Pro açık", "Pro active") : tr ? rL("Deneme · " + d + " gün", "Trial · " + d + (d === 1 ? " day" : " days")) : free ? rL("Pro'ya geç", "Go Pro") : "Pro";
 }
 // Pro açıldığında ve Pro açıkken düğmeye basıldığında: kimin, hangi plan, ne zamana kadar
+let proBoxGuide = false;
 function openProBox(fresh){
   const c = proCache();
   $("proH").textContent = fresh ? rL("Pro etkinleştirildi", "Pro is now active") : rL("Pro açık", "Pro is active");
@@ -5286,15 +5422,18 @@ function openProBox(fresh){
   const L = $("proL"); L.textContent = "";
   if(c.name) L.append(...row(rL("Lisans sahibi", "Licensed to"), c.name));
   L.append(...row(rL("Plan", "Plan"), c.lifetime ? rL("Ömür boyu", "Lifetime") : rL("Yıllık", "Yearly")));
-  L.append(...row(c.lifetime || !c.until ? rL("Geçerlilik", "Valid") : rL("Geçerlilik", "Valid until"), c.lifetime || !c.until ? rL("Süresiz", "No end date") : new Date(String(c.until).slice(0, 10) + "T12:00:00").toLocaleDateString(rL("tr-TR", "en-GB"), { day: "numeric", month: "long", year: "numeric" }) + rL(" tarihine kadar", "")));
+  if(!c.lifetime && c.until) L.append(...row(rL("Bitiş", "Ends"), new Date(String(c.until).slice(0, 10) + "T12:00:00").toLocaleDateString(rL("tr-TR", "en-GB"), { day: "numeric", month: "long", year: "numeric" })));
   const dv = LIC && SP_BILLING.devices && SP_BILLING.devices();
   $("proDev").hidden = !(dv && dv.ok);
   if(dv && dv.ok){
     L.append(...row(rL("Cihazlar", "Devices"), dv.used + " / " + dv.max));
     $("proDev").textContent = rL("Başka bir cihazında da kullanmak için e-postandaki bağlantıyı orada aç. Lisansın " + dv.max + " cihaza kadar geçerli.", "To use Pro on another device of yours, open the link from your email there. Your licence covers up to " + dv.max + " devices.");
   }
+  drawSyncRow();
   $("proOk").textContent = fresh ? rL("Başla", "Get started") : rL("Tamam", "OK");
   $("proKey").textContent = rL("Başka bir anahtar gir", "Enter another key"); $("proKey").hidden = !!c.lifetime;
+  // ilk açılışta kılavuz da açıksa üst üste binmesin: Pro penceresi kapanınca kılavuz gelir
+  const gb = $("guideBox"); if(gb && !gb.hidden){ gb.hidden = true; proBoxGuide = true; }
   $("proBox").hidden = false; $("proOk").focus({ preventScroll: true });
 }
 // lisans zaten 3 cihazda açıksa: tek dokunuşla bu cihaza al
@@ -5313,6 +5452,28 @@ function openDevBox(d){
   $("devNo").textContent = rL("Şimdi değil", "Not now"); $("devNo").hidden = !full;
   $("payBox").hidden = $("licBox").hidden = $("proBox").hidden = true;
   $("devBox").hidden = false; $("devOk").focus({ preventScroll: true });
+}
+// eşitleme durumu: "Eşitlendi · 2 dk önce" gibi
+function syncLine(){
+  const S = window.spSync ? spSync.state() : null; if(!S || !LIC || !SP_BILLING.syncCtx) return null;
+  if(!S.on) return rL("Kapalı", "Off");
+  if(!SP_BILLING.syncCtx()) return null;
+  const m = S.at ? Math.floor((Date.now() - S.at) / 6e4) : -1;
+  const ago = m < 0 ? "" : m < 1 ? rL("az önce", "just now") : m < 60 ? rL(m + " dk önce", m + " min ago") : m < 1440 ? rL(Math.floor(m / 60) + " sa önce", Math.floor(m / 60) + " h ago") : new Date(S.at).toLocaleDateString(rL("tr-TR", "en-GB"));
+  return S.state === "busy" ? rL("Eşitleniyor…", "Syncing…") : S.state === "ok" ? rL("Eşitlendi", "Synced") + (ago ? " · " + ago : "")
+    : S.state === "offline" ? rL("İnternet yok, sonra eşitlenecek", "Offline, will sync later") : S.state === "full" ? rL("Sınıra ulaşıldı", "Limit reached")
+    : S.state === "device" ? rL("Bu cihaz kayıtlı değil", "This device isn't registered") : S.at ? rL("Bekliyor", "Waiting") + " · " + rL("son eşitleme ", "last sync ") + ago : rL("Bekliyor", "Waiting");
+}
+addEventListener("spsync", () => { try{ updatePro(); if(!$("proBox").hidden) drawSyncRow(); }catch(e){} });
+function drawSyncRow(){
+  const t = syncLine(), w = $("proSync"); if(!w) return;
+  w.hidden = !t; if(!t) return;
+  const on = spSync.state().on;
+  $("proSyncT").textContent = rL("Cihazlar arası eşitleme", "Sync between devices");
+  $("proSyncS").textContent = t;
+  $("proSyncP").textContent = on ? rL("Şarkıların, repertuarların ve kendi ritimlerin lisanslı cihazlarında aynı kalır. Şifreli gönderilir; internet yokken her şey cihazında çalışır.", "Your songs, repertoires and own rhythms stay the same on your licensed devices. They are sent encrypted; without internet everything works on your device.") : rL("Kapalıyken değişiklikler sadece bu cihazda kalır.", "While off, changes stay on this device only.");
+  $("proSyncB").textContent = on ? rL("Kapat", "Turn off") : rL("Aç", "Turn on");
+  $("proSyncB").setAttribute("aria-pressed", on ? "true" : "false");
 }
 function updatePro(){
   const free = !isPro();
@@ -5337,6 +5498,7 @@ function updatePro(){
     const c = proCache(), b = document.createElement("b"); b.textContent = "Pro ✓";
     const dl = c.trial && c.until ? Math.max(0, Math.ceil((Date.parse(c.until) - Date.now()) / 864e5)) : 0;
     t.append(b, document.createTextNode((c.lifetime ? rL(" · ömür boyu", " · lifetime") : c.trial ? rL(" · deneme, " + dl + " gün kaldı", " · trial, " + dl + (dl === 1 ? " day" : " days") + " left") : "") + (c.name && !c.trial ? " · " + c.name : "")));
+    { const sl = !c.trial && syncLine(); if(sl){ const sy = document.createElement("span"); sy.className = "sync-chip"; sy.textContent = " · ☁ " + sl; t.append(sy); } }
     if(c.trial){ const up = document.createElement("button"); up.type = "button"; up.textContent = window.SP_BILLING && SP_BILLING.shop ? rL("Satın al", "Buy") : rL("Ön kayıt", "Pre-register"); up.onclick = () => openPaywall("home"); chip.append(t, up); return; }
     chip.append(t);
   }
@@ -5393,13 +5555,15 @@ function songSizeProblem(body){
 }
 async function payDone(r){
   if(r && r.active && window.spTrack) spTrack(r.trial ? "Deneme başladı" : "Pro etkinleşti");
+  if(r && r.active && !r.trial && window.spSync) setTimeout(() => spSync.now(), 300);
   if(r && r.active){ LS.set("sp.pro", { active: true, until: r.until || null, lifetime: !!r.lifetime, trial: !!r.trial, name: r.name || "", checked: new Date().toISOString() }); }
   updatePro();
   if(isPro() && r && r.active && !r.trial && LIC){ $("payBox").hidden = true; openProBox(true); return; }
   if(isPro()){ $("payBox").hidden = true; toast(rL("Pro açıldı, iyi sahneler!", "Pro unlocked, have a great show!")); }
 }
-$("proBtn").onclick = () => { const dv = LIC && SP_BILLING.devices(); if(dv && !dv.ok && SP_BILLING.licenseKey()) openDevBox(dv); else if(LIC && isPro() && !proCache().trial) openProBox(false); else openPaywall("home"); };
-$("proOk").onclick = $("proClose").onclick = () => { $("proBox").hidden = true; };
+$("proBtn").onclick = () => { const dv = LIC && SP_BILLING.devices(); if(dv && !dv.ok && SP_BILLING.licenseKey()) openDevBox(dv); else if(LIC && isPro() && !proCache().trial){ openProBox(false); if(SP_BILLING.refreshDevices) SP_BILLING.refreshDevices().then(d => { if(d && d.ok && !$("proBox").hidden) openProBox(false); }).catch(() => {}); } else openPaywall("home"); };
+$("proSyncB").onclick = () => { spSync.setOn(!spSync.state().on); drawSyncRow(); updatePro(); };
+$("proOk").onclick = $("proClose").onclick = () => { $("proBox").hidden = true; if(proBoxGuide){ proBoxGuide = false; $("guideBox").hidden = false; } };
 $("devClose").onclick = $("devNo").onclick = () => { $("devBox").hidden = true; };
 $("devOk").onclick = async () => {
   if($("devOk").dataset.act !== "use"){ $("devBox").hidden = true; return; }
@@ -6646,7 +6810,7 @@ en: `<details open><summary>1. Quick start</summary>
 <li><b>Rhythm is late:</b> if you use Bluetooth speakers or headphones, switch to a cable.</li>
 <li><b>Rhythm stutters:</b> close other apps and turn off battery saver.</li></ul></details>`
 };
-function openGuide(){ $("gdBody").innerHTML = GUIDE[LL("tr", "en")]; $("guideBox").hidden = false; $("gdBody").scrollTop = 0; }
+function openGuide(){ $("gdBody").innerHTML = GUIDE[LL("tr", "en")]; $("gdBody").scrollTop = 0; if(!$("proBox").hidden){ proBoxGuide = true; return; } $("guideBox").hidden = false; }
 $("gdClose").onclick = () => { $("guideBox").hidden = true; };
 $("gdBody").addEventListener("click", e => { const b = e.target.closest("[data-open=keys]"); if(b){ $("guideBox").hidden = true; openKeySet(); } });
 $("guideBtn").onclick = openGuide;
@@ -6670,17 +6834,18 @@ function legalTexts(l){
 <p><b>Verbraucherstreitbeilegung</b><br>Wir sind nicht bereit und nicht verpflichtet, an Streitbeilegungsverfahren vor einer Verbraucherschlichtungsstelle teilzunehmen.</p>`,
     datenschutz: `<h3>Datenschutzerklärung</h3><p>Stand: ${LEGAL_DATE.de}</p>
 <h4>1. Verantwortlicher</h4><p>${who}<br>E-Mail: ${mail}</p>
-<h4>2. Das Wichtigste in Kürze</h4><p>${APP_NAME} funktioniert ohne Registrierung und ohne Benutzerkonto. Es gibt keine Werbung und kein Tracking. Nur die Website und die Web-Version zählen Seitenaufrufe anonym und ohne Cookies (siehe Abschnitt 5). Deine Songs, Rhythmen, eigenen Sounds und Einstellungen werden nur auf deinem Gerät gespeichert und nicht an uns übertragen.</p>
+<h4>2. Das Wichtigste in Kürze</h4><p>${APP_NAME} funktioniert ohne Registrierung und ohne Benutzerkonto. Es gibt keine Werbung und kein Tracking. Nur die Website und die Web-Version zählen Seitenaufrufe anonym und ohne Cookies (siehe Abschnitt 5). Deine Songs, Rhythmen, eigenen Sounds und Einstellungen werden auf deinem Gerät gespeichert. An uns gehen sie nur verschlüsselt, wenn du mit Pro die Synchronisierung zwischen deinen Geräten nutzt (siehe Abschnitt 5).</p>
 <h4>3. Speicherung auf deinem Gerät</h4><p>Die App speichert Daten im lokalen Speicher deines Browsers bzw. Geräts (IndexedDB, localStorage). Dies ist für die Funktion der App unbedingt erforderlich (§ 25 Abs. 2 Nr. 2 TDDDG); eine Einwilligung ist dafür nicht nötig. Du kannst die Daten jederzeit in der App löschen oder indem du die App bzw. die Website-Daten in deinem Browser entfernst. Audiodateien, die du für eigene Sounds auswählst, werden nur auf deinem Gerät verarbeitet. Die App nutzt kein Mikrofon.</p>
 <h4>4. Hosting der Web-App</h4><p>Die Web-App wird über GitHub Pages bereitgestellt (GitHub, Inc., 88 Colin P. Kelly Jr. Street, San Francisco, CA 94107, USA). Beim Aufruf verarbeitet GitHub technisch notwendige Daten wie deine IP-Adresse, Datum und Uhrzeit sowie Browser-Informationen in Server-Protokollen, um die Seite auszuliefern und die Sicherheit zu gewährleisten. Rechtsgrundlage ist unser berechtigtes Interesse an einer sicheren und zuverlässigen Bereitstellung (Art. 6 Abs. 1 lit. f DSGVO). Eine Übermittlung in die USA kann stattfinden; sie stützt sich auf den Angemessenheitsbeschluss der EU-Kommission (EU-US Data Privacy Framework), soweit der Anbieter zertifiziert ist, bzw. auf Standardvertragsklauseln. Schriftarten sind in der App enthalten und werden nicht von Drittanbietern geladen.</p>
-<h4>5. Web-Version, Lizenz und Kauf</h4><p>Die Web-Version unter stagepal.de/app und die Android-App speichern deine Songs, Einstellungen und einen eventuellen Lizenzschlüssel nur auf deinem Gerät (im Speicher des Browsers bzw. der App); Songs und Einstellungen erhalten wir nicht. Zur Prüfung der Lizenz siehe „Geräte-Limit“. Der Lizenzschlüssel enthält den Namen, den du beim Kauf angegeben hast, und wird ohne Internetverbindung geprüft. Käufe wickelt ein Zahlungsdienstleister ab, der dabei als Verkäufer auftritt; welcher Anbieter das ist und welche Daten er verarbeitet, siehst du vor dem Kauf auf der Bezahlseite. Wir erhalten von ihm keine vollständigen Zahlungsdaten.</p>
-<p><b>Geräte-Limit:</b> Eine Pro-Lizenz gilt auf bis zu drei Geräten. Dafür sendet die App beim Aktivieren und danach höchstens einmal am Tag den Lizenzschlüssel, eine zufällig erzeugte Gerätenummer und den Gerätetyp (zum Beispiel „iPad“) an unseren Lizenzserver bei Cloudflare (Cloudflare, Inc., als Auftragsverarbeiter; Datenbank in der Europäischen Union). Der Lizenzschlüssel enthält deinen Namen; der Server prüft ihn nur und speichert ihn nicht. Gespeichert werden ausschließlich die Lizenznummer, die Gerätenummer, der Gerätetyp und die Zeitpunkte der Anmeldung und der letzten Nutzung, aber keine Namen, E-Mail-Adressen oder IP-Adressen; die Protokollierung von Anfragen ist abgeschaltet. Einträge von Geräten, die 13 Monate nicht genutzt wurden, werden automatisch gelöscht. Rechtsgrundlage ist die Erfüllung des Lizenzvertrags (Art. 6 Abs. 1 lit. b DSGVO). Ohne Internetverbindung funktioniert Pro weiter.</p><p><b>Reichweitenmessung:</b> Die Website stagepal.de und die Web-Version zählen Seitenaufrufe mit Umami (umami.is), einem datenschutzfreundlichen Analysedienst. Es werden keine Cookies gesetzt und keine IP-Adressen gespeichert. Erfasst werden nur anonymisierte Angaben: aufgerufene Seite, verweisende Seite, Browser, Betriebssystem, Gerätetyp und Land. In der Web-Version werden zusätzlich einige anonyme Ereignisse gezählt, etwa ob die App geöffnet oder installiert, die Testphase gestartet oder Pro aktiviert wurde; Namen, Lizenzschlüssel und Songs werden dabei nicht übermittelt. Rückschlüsse auf einzelne Personen sind nicht möglich, und es findet kein seitenübergreifendes Tracking statt. Rechtsgrundlage ist unser berechtigtes Interesse an einer datensparsamen Reichweitenmessung (Art. 6 Abs. 1 lit. f DSGVO).</p>
+<h4>5. Web-Version, Lizenz und Kauf</h4><p>Die Web-Version unter stagepal.de/app und die Android-App speichern deine Songs, Einstellungen und einen eventuellen Lizenzschlüssel nur auf deinem Gerät (im Speicher des Browsers bzw. der App); Einstellungen erhalten wir nicht, Songs nur verschlüsselt (siehe „Synchronisierung“). Zur Prüfung der Lizenz siehe „Geräte-Limit“. Der Lizenzschlüssel enthält den Namen, den du beim Kauf angegeben hast, und wird ohne Internetverbindung geprüft. Käufe wickelt ein Zahlungsdienstleister ab, der dabei als Verkäufer auftritt; welcher Anbieter das ist und welche Daten er verarbeitet, siehst du vor dem Kauf auf der Bezahlseite. Wir erhalten von ihm keine vollständigen Zahlungsdaten.</p>
+<p><b>Geräte-Limit:</b> Eine Pro-Lizenz gilt auf bis zu drei Geräten. Dafür sendet die App beim Aktivieren und danach höchstens einmal am Tag den Lizenzschlüssel, eine zufällig erzeugte Gerätenummer und den Gerätetyp (zum Beispiel „iPad“) an unseren Lizenzserver bei Cloudflare (Cloudflare, Inc., als Auftragsverarbeiter; Datenbank in der Europäischen Union). Der Lizenzschlüssel enthält deinen Namen; der Server prüft ihn nur und speichert ihn nicht. Gespeichert werden ausschließlich die Lizenznummer, die Gerätenummer, der Gerätetyp und die Zeitpunkte der Anmeldung und der letzten Nutzung, aber keine Namen, E-Mail-Adressen oder IP-Adressen; die Protokollierung von Anfragen ist abgeschaltet. Einträge von Geräten, die 13 Monate nicht genutzt wurden, werden automatisch gelöscht. Rechtsgrundlage ist die Erfüllung des Lizenzvertrags (Art. 6 Abs. 1 lit. b DSGVO). Ohne Internetverbindung funktioniert Pro weiter.</p>
+<p><b>Synchronisierung:</b> Mit einer Pro-Lizenz werden deine Songs, Repertoires und eigenen Rhythmen zwischen deinen Geräten abgeglichen. Jeder Eintrag wird vorher auf deinem Gerät mit einem aus deinem Lizenzschlüssel abgeleiteten Schlüssel verschlüsselt (AES-256-GCM). Auf dem Server (dieselbe Datenbank bei Cloudflare in der Europäischen Union) liegen nur der verschlüsselte Inhalt, ein unkenntlich gemachter Name und der Zeitpunkt der Änderung. Eigene Sounds und Geräteeinstellungen werden nicht abgeglichen. Du kannst die Synchronisierung im Pro-Fenster jederzeit ausschalten. Daten einer Lizenz, die 13 Monate auf keinem Gerät genutzt wurde, werden automatisch gelöscht; auf Wunsch löschen wir sie sofort (support@stagepal.de). Rechtsgrundlage ist die Erfüllung des Lizenzvertrags (Art. 6 Abs. 1 lit. b DSGVO).</p><p><b>Reichweitenmessung:</b> Die Website stagepal.de und die Web-Version zählen Seitenaufrufe mit Umami (umami.is), einem datenschutzfreundlichen Analysedienst. Es werden keine Cookies gesetzt und keine IP-Adressen gespeichert. Erfasst werden nur anonymisierte Angaben: aufgerufene Seite, verweisende Seite, Browser, Betriebssystem, Gerätetyp und Land. In der Web-Version werden zusätzlich einige anonyme Ereignisse gezählt, etwa ob die App geöffnet oder installiert, die Testphase gestartet oder Pro aktiviert wurde; Namen, Lizenzschlüssel und Songs werden dabei nicht übermittelt. Rückschlüsse auf einzelne Personen sind nicht möglich, und es findet kein seitenübergreifendes Tracking statt. Rechtsgrundlage ist unser berechtigtes Interesse an einer datensparsamen Reichweitenmessung (Art. 6 Abs. 1 lit. f DSGVO).</p>
 <h4>6. Kontakt per E-Mail</h4><p>Wenn du uns schreibst, verarbeiten wir deine Angaben, um deine Anfrage zu beantworten (Art. 6 Abs. 1 lit. b bzw. f DSGVO). Wir löschen sie, wenn sie nicht mehr erforderlich sind und keine gesetzlichen Aufbewahrungspflichten bestehen.</p>
 <h4>7. Deine Rechte</h4><p>Du hast das Recht auf Auskunft, Berichtigung, Löschung, Einschränkung der Verarbeitung, Datenübertragbarkeit und Widerspruch (Art. 15–21 DSGVO). Außerdem kannst du dich bei einer Datenschutz-Aufsichtsbehörde beschweren, z. B. an deinem Wohnort.</p>`,
     agb: `<h3>Nutzungsbedingungen</h3><p>Stand: ${LEGAL_DATE.de}</p>
 <h4>1. Anbieter</h4><p>Anbieter von ${APP_NAME} ist ${esc(O.name)} (siehe Impressum).</p>
 <h4>2. Leistung</h4><p>${APP_NAME} ist ein Werkzeug für Musikerinnen und Musiker: ein eigenes Repertoire mit Akkorden und Texten, Rhythmusbegleitung, ein Rhythmus-Editor und die Steuerung per Tastatur oder Fußschalter. Die App enthält keine Songtexte; Inhalte fügst du selbst hinzu.</p>
-<h4>3. Deine Inhalte</h4><p>Für Songtexte, Akkorde, Rhythmen und Audiodateien, die du hinzufügst, bist du selbst verantwortlich. Bitte füge nur Inhalte hinzu, die du nutzen darfst. Deine Inhalte bleiben auf deinem Gerät; wir erhalten keinen Zugriff darauf. Denke an regelmäßige Sicherungen.</p>
+<h4>3. Deine Inhalte</h4><p>Für Songtexte, Akkorde, Rhythmen und Audiodateien, die du hinzufügst, bist du selbst verantwortlich. Bitte füge nur Inhalte hinzu, die du nutzen darfst. Deine Inhalte bleiben auf deinem Gerät; nutzt du die Pro-Synchronisierung, liegen sie verschlüsselt auf unserem Server, und wir sehen sie uns nicht an. Denke an regelmäßige Sicherungen.</p>
 <h4>4. Kostenpflichtige Funktionen</h4><p>Preise, Laufzeit, Kündigung und dein Widerrufsrecht werden vor einem Kauf angezeigt. <span class="lg-miss">[Wird vor dem Start kostenpflichtiger Funktionen ergänzt.]</span></p>
 <h4>5. Verfügbarkeit und Haftung</h4><p>Wir entwickeln die App laufend weiter, können aber keine ununterbrochene Verfügbarkeit zusichern. Wir haften unbeschränkt bei Vorsatz und grober Fahrlässigkeit sowie bei Verletzung von Leben, Körper oder Gesundheit. Bei leichter Fahrlässigkeit haften wir nur für die Verletzung wesentlicher Vertragspflichten und begrenzt auf den vorhersehbaren, typischen Schaden. Gesetzliche Gewährleistungsrechte bleiben unberührt.</p>
 <h4>6. Schlussbestimmungen</h4><p>Es gilt deutsches Recht. Zwingende Verbraucherschutzvorschriften des Staates, in dem du deinen gewöhnlichen Aufenthalt hast, bleiben unberührt.</p>`,
@@ -6693,17 +6858,18 @@ function legalTexts(l){
 <p class="lg-note">Hukuken geçerli olan Almanca metindir.</p>`,
     datenschutz: `<h3>Gizlilik politikası</h3><p>Tarih: ${LEGAL_DATE.tr} · <span class="lg-note">Hukuken geçerli olan Almanca metindir.</span></p>
 <h4>1. Sorumlu</h4><p>${who}<br>E-posta: ${mail}</p>
-<h4>2. Kısaca</h4><p>${APP_NAME} kayıt olmadan ve hesap açmadan çalışır. Reklam ve kullanıcı takibi yoktur. Yalnızca web sitesi ve web sürümü sayfa görüntülemelerini çerezsiz ve anonim olarak sayar (bkz. 5. bölüm). Şarkıların, ritimlerin, kendi seslerin ve ayarların sadece senin cihazında saklanır, bize gönderilmez.</p>
+<h4>2. Kısaca</h4><p>${APP_NAME} kayıt olmadan ve hesap açmadan çalışır. Reklam ve kullanıcı takibi yoktur. Yalnızca web sitesi ve web sürümü sayfa görüntülemelerini çerezsiz ve anonim olarak sayar (bkz. 5. bölüm). Şarkıların, ritimlerin, kendi seslerin ve ayarların cihazında saklanır. Bize yalnızca Pro ile cihazlar arası eşitlemeyi kullanırsan şifreli olarak gelir (bkz. 5. bölüm).</p>
 <h4>3. Cihazında saklanan veriler</h4><p>Uygulama verileri tarayıcının ya da cihazın yerel deposunda (IndexedDB, localStorage) tutar. Bu, uygulamanın çalışması için zorunludur (§ 25 Abs. 2 Nr. 2 TDDDG); bunun için onay gerekmez. Verileri uygulamadan ya da tarayıcıdan site verilerini silerek istediğin zaman silebilirsin. Kendi sesin için seçtiğin ses dosyaları sadece cihazında işlenir. Uygulama mikrofon kullanmaz.</p>
 <h4>4. Web uygulamasının barındırılması</h4><p>Web uygulaması GitHub Pages üzerinden sunulur (GitHub, Inc., ABD). Sayfa açıldığında GitHub, sayfayı iletmek ve güvenliği sağlamak için IP adresin, tarih-saat ve tarayıcı bilgisi gibi teknik verileri sunucu kayıtlarında işler (GDPR md. 6/1 f). Verilerin ABD'ye aktarımı AB-ABD Veri Gizliliği Çerçevesi ya da standart sözleşme maddelerine dayanır. Yazı tipleri uygulamanın içindedir, başka sunuculardan yüklenmez.</p>
-<h4>5. Web sürümü, lisans ve satın alma</h4><p>stagepal.de/app adresindeki web sürümü ve Android uygulaması şarkılarını, ayarlarını ve varsa lisans anahtarını yalnızca cihazında (tarayıcının ya da uygulamanın belleğinde) tutar; şarkıların ve ayarların bize gelmez. Lisans doğrulaması için “Cihaz sınırı” bölümüne bak. Lisans anahtarı satın alırken verdiğin adı içerir ve internetsiz doğrulanır. Satın almaları, satıcı olarak da görünen bir ödeme hizmeti yürütür; bunun hangi hizmet olduğunu ve hangi verileri işlediğini satın almadan önce ödeme sayfasında görürsün. Bu hizmetten bize tam ödeme bilgisi gelmez.</p>
-<p><b>Cihaz sınırı:</b> Bir Pro lisansı en fazla üç cihazda geçerlidir. Bunun için uygulama, Pro etkinleşirken ve sonra günde en çok bir kez lisans anahtarını, rastgele üretilmiş bir cihaz numarasını ve cihaz türünü (örneğin “iPad”) Cloudflare’deki lisans sunucumuza gönderir (Cloudflare, Inc., veri işleyen olarak; veritabanı Avrupa Birliği’nde). Lisans anahtarı adını içerir; sunucu onu yalnızca doğrular, saklamaz. Yalnızca lisans numarası, cihaz numarası, cihaz türü ile kayıt ve son kullanım zamanları saklanır; ad, e-posta adresi ya da IP adresi saklanmaz, istek kayıtları kapalıdır. 13 ay kullanılmayan cihazların kaydı kendiliğinden silinir. Hukuki dayanak lisans sözleşmesinin yerine getirilmesidir (GVKT md. 6/1 b). İnternet olmadan da Pro çalışmaya devam eder.</p><p><b>Ziyaret sayımı:</b> stagepal.de sitesi ve web sürümü sayfa görüntülemelerini gizlilik dostu bir analiz hizmeti olan Umami (umami.is) ile sayar. Çerez kullanılmaz, IP adresi saklanmaz. Yalnızca anonim bilgiler kaydedilir: açılan sayfa, gelinen sayfa, tarayıcı, işletim sistemi, cihaz türü ve ülke. Web sürümü ayrıca birkaç anonim olayı sayar: uygulamanın açılması ya da kurulması, denemenin başlaması, Pro’nun etkinleşmesi gibi; ad, lisans anahtarı ve şarkılar gönderilmez. Bu bilgilerden kişiler tanınamaz ve siteler arası takip yapılmaz. Hukuki dayanak, az veriyle ziyaret sayımı yapmaktaki meşru menfaatimizdir (GVKT md. 6/1 f).</p>
+<h4>5. Web sürümü, lisans ve satın alma</h4><p>stagepal.de/app adresindeki web sürümü ve Android uygulaması şarkılarını, ayarlarını ve varsa lisans anahtarını yalnızca cihazında (tarayıcının ya da uygulamanın belleğinde) tutar; ayarların bize gelmez, şarkıların yalnızca şifreli gelir (bkz. “Eşitleme”). Lisans doğrulaması için “Cihaz sınırı” bölümüne bak. Lisans anahtarı satın alırken verdiğin adı içerir ve internetsiz doğrulanır. Satın almaları, satıcı olarak da görünen bir ödeme hizmeti yürütür; bunun hangi hizmet olduğunu ve hangi verileri işlediğini satın almadan önce ödeme sayfasında görürsün. Bu hizmetten bize tam ödeme bilgisi gelmez.</p>
+<p><b>Cihaz sınırı:</b> Bir Pro lisansı en fazla üç cihazda geçerlidir. Bunun için uygulama, Pro etkinleşirken ve sonra günde en çok bir kez lisans anahtarını, rastgele üretilmiş bir cihaz numarasını ve cihaz türünü (örneğin “iPad”) Cloudflare’deki lisans sunucumuza gönderir (Cloudflare, Inc., veri işleyen olarak; veritabanı Avrupa Birliği’nde). Lisans anahtarı adını içerir; sunucu onu yalnızca doğrular, saklamaz. Yalnızca lisans numarası, cihaz numarası, cihaz türü ile kayıt ve son kullanım zamanları saklanır; ad, e-posta adresi ya da IP adresi saklanmaz, istek kayıtları kapalıdır. 13 ay kullanılmayan cihazların kaydı kendiliğinden silinir. Hukuki dayanak lisans sözleşmesinin yerine getirilmesidir (GVKT md. 6/1 b). İnternet olmadan da Pro çalışmaya devam eder.</p>
+<p><b>Eşitleme:</b> Pro lisansıyla şarkıların, repertuarların ve kendi ritimlerin cihazların arasında eşitlenir. Her kayıt önce cihazında, lisans anahtarından türetilen bir anahtarla şifrelenir (AES-256-GCM). Sunucuda (Cloudflare’de, Avrupa Birliği’ndeki aynı veritabanı) yalnızca şifreli içerik, tanınmaz hâle getirilmiş bir ad ve değişikliğin zamanı durur. Kendi seslerin ve cihaz ayarların eşitlenmez. Eşitlemeyi Pro penceresinden istediğin zaman kapatabilirsin. 13 ay hiçbir cihazda kullanılmayan lisansın verileri kendiliğinden silinir; istersen hemen sileriz (support@stagepal.de). Hukuki dayanak lisans sözleşmesinin yerine getirilmesidir (GVKT md. 6/1 b).</p><p><b>Ziyaret sayımı:</b> stagepal.de sitesi ve web sürümü sayfa görüntülemelerini gizlilik dostu bir analiz hizmeti olan Umami (umami.is) ile sayar. Çerez kullanılmaz, IP adresi saklanmaz. Yalnızca anonim bilgiler kaydedilir: açılan sayfa, gelinen sayfa, tarayıcı, işletim sistemi, cihaz türü ve ülke. Web sürümü ayrıca birkaç anonim olayı sayar: uygulamanın açılması ya da kurulması, denemenin başlaması, Pro’nun etkinleşmesi gibi; ad, lisans anahtarı ve şarkılar gönderilmez. Bu bilgilerden kişiler tanınamaz ve siteler arası takip yapılmaz. Hukuki dayanak, az veriyle ziyaret sayımı yapmaktaki meşru menfaatimizdir (GVKT md. 6/1 f).</p>
 <h4>6. E-posta ile iletişim</h4><p>Bize yazdığında bilgilerini sadece sorunu yanıtlamak için kullanırız ve artık gerekmediğinde sileriz.</p>
 <h4>7. Hakların</h4><p>Bilgi alma, düzeltme, silme, işlemeyi kısıtlama, veri taşınabilirliği ve itiraz hakların vardır (GDPR md. 15–21). Ayrıca bir veri koruma denetim makamına şikâyette bulunabilirsin.</p>`,
     agb: `<h3>Kullanım koşulları</h3><p>Tarih: ${LEGAL_DATE.tr} · <span class="lg-note">Hukuken geçerli olan Almanca metindir.</span></p>
 <h4>1. Sağlayıcı</h4><p>${APP_NAME} uygulamasının sağlayıcısı ${esc(O.name)}'dır (bkz. Künye).</p>
 <h4>2. Hizmet</h4><p>${APP_NAME} müzisyenler için bir araçtır: akor ve sözleriyle kendi repertuarın, ritim eşliği, ritim editörü, klavye ya da ayak pedalıyla kontrol. Uygulamada hazır şarkı sözü yoktur; içerikleri sen eklersin.</p>
-<h4>3. Senin içeriklerin</h4><p>Eklediğin şarkı sözleri, akorlar, ritimler ve ses dosyalarından sen sorumlusun. Lütfen sadece kullanma hakkın olan içerikleri ekle. İçeriklerin cihazında kalır, onlara erişimimiz yoktur. Düzenli yedek almayı unutma.</p>
+<h4>3. Senin içeriklerin</h4><p>Eklediğin şarkı sözleri, akorlar, ritimler ve ses dosyalarından sen sorumlusun. Lütfen sadece kullanma hakkın olan içerikleri ekle. İçeriklerin cihazında kalır; Pro eşitlemesini kullanırsan sunucumuzda şifreli saklanır ve içeriğine bakmayız. Düzenli yedek almayı unutma.</p>
 <h4>4. Ücretli özellikler</h4><p>Fiyat, süre, iptal ve cayma hakkın satın almadan önce gösterilir. <span class="lg-miss">[Ücretli özellikler başlamadan önce eklenecek.]</span></p>
 <h4>5. Erişilebilirlik ve sorumluluk</h4><p>Uygulamayı sürekli geliştiriyoruz ama kesintisiz çalışmayı garanti edemeyiz. Sorumluluğumuz Alman hukukundaki yasal sınırlar içindedir; yasal garanti hakların saklıdır.</p>
 <h4>6. Son hükümler</h4><p>Alman hukuku geçerlidir. Yaşadığın ülkenin zorunlu tüketici koruma hükümleri saklıdır.</p>`,
@@ -6716,17 +6882,18 @@ function legalTexts(l){
 <p class="lg-note">The German version is legally binding.</p>`,
     datenschutz: `<h3>Privacy policy</h3><p>Last updated: ${LEGAL_DATE.en} · <span class="lg-note">The German version is legally binding.</span></p>
 <h4>1. Controller</h4><p>${who}<br>Email: ${mail}</p>
-<h4>2. In short</h4><p>${APP_NAME} works without registration or an account. There are no ads and no tracking. Only the website and the web version count page views anonymously and without cookies (see section 5). Your songs, rhythms, own sounds and settings are stored only on your device and are not sent to us.</p>
+<h4>2. In short</h4><p>${APP_NAME} works without registration or an account. There are no ads and no tracking. Only the website and the web version count page views anonymously and without cookies (see section 5). Your songs, rhythms, own sounds and settings are stored on your device. They only reach us encrypted if you use Pro sync between your devices (see section 5).</p>
 <h4>3. Storage on your device</h4><p>The app stores data in your browser's or device's local storage (IndexedDB, localStorage). This is strictly necessary for the app to work (§ 25 (2) no. 2 TDDDG), so no consent is required. You can delete the data at any time in the app or by removing the app or site data in your browser. Audio files you choose for your own sounds are processed only on your device. The app does not use the microphone.</p>
 <h4>4. Hosting of the web app</h4><p>The web app is served via GitHub Pages (GitHub, Inc., USA). When you open it, GitHub processes technically necessary data such as your IP address, date and time and browser information in server logs to deliver the page and keep it secure (Art. 6 (1) (f) GDPR). Transfers to the USA rely on the EU-US Data Privacy Framework or standard contractual clauses. Fonts are bundled with the app and are not loaded from third parties.</p>
-<h4>5. Web version, licence and purchase</h4><p>The web version at stagepal.de/app and the Android app keep your songs, settings and any licence key only on your device (in the browser's or the app's storage); we do not receive your songs or settings. For the licence check, see “Device limit”. The licence key contains the name you gave when buying and is checked without an internet connection. Purchases are handled by a payment provider that acts as the seller; which provider that is and what data it processes is shown on the checkout page before you buy. We do not receive full payment details from it.</p>
-<p><b>Device limit:</b> A Pro licence works on up to three devices. For this, the app sends the licence key, a randomly generated device number and the device type (for example “iPad”) to our licence server at Cloudflare (Cloudflare, Inc., as our processor; database in the European Union) when you activate Pro and after that at most once a day. The licence key contains your name; the server only checks it and does not store it. Only the licence number, the device number, the device type and the times of registration and last use are stored, but no names, email addresses or IP addresses; request logging is switched off. Entries for devices not used for 13 months are deleted automatically. The legal basis is the performance of the licence contract (Art. 6(1)(b) GDPR). Pro keeps working without an internet connection.</p><p><b>Visitor counting:</b> The website stagepal.de and the web version count page views with Umami (umami.is), a privacy-friendly analytics service. No cookies are set and no IP addresses are stored. Only anonymised data is recorded: page viewed, referring page, browser, operating system, device type and country. The web version also counts a few anonymous events, such as whether the app was opened or installed, the trial was started or Pro was activated; names, licence keys and songs are not sent. Individuals cannot be identified and there is no cross-site tracking. The legal basis is our legitimate interest in privacy-friendly visitor counting (Art. 6(1)(f) GDPR).</p>
+<h4>5. Web version, licence and purchase</h4><p>The web version at stagepal.de/app and the Android app keep your songs, settings and any licence key only on your device (in the browser's or the app's storage); we do not receive your settings, and your songs only encrypted (see “Sync”). For the licence check, see “Device limit”. The licence key contains the name you gave when buying and is checked without an internet connection. Purchases are handled by a payment provider that acts as the seller; which provider that is and what data it processes is shown on the checkout page before you buy. We do not receive full payment details from it.</p>
+<p><b>Device limit:</b> A Pro licence works on up to three devices. For this, the app sends the licence key, a randomly generated device number and the device type (for example “iPad”) to our licence server at Cloudflare (Cloudflare, Inc., as our processor; database in the European Union) when you activate Pro and after that at most once a day. The licence key contains your name; the server only checks it and does not store it. Only the licence number, the device number, the device type and the times of registration and last use are stored, but no names, email addresses or IP addresses; request logging is switched off. Entries for devices not used for 13 months are deleted automatically. The legal basis is the performance of the licence contract (Art. 6(1)(b) GDPR). Pro keeps working without an internet connection.</p>
+<p><b>Sync:</b> With a Pro licence, your songs, repertoires and own rhythms are kept in step between your devices. Each entry is first encrypted on your device with a key derived from your licence key (AES-256-GCM). The server (the same Cloudflare database in the European Union) only holds the encrypted content, a disguised name and the time of the change. Your own sounds and device settings are not synced. You can switch sync off at any time in the Pro window. Data of a licence not used on any device for 13 months is deleted automatically; on request we delete it straight away (support@stagepal.de). The legal basis is the performance of the licence contract (Art. 6(1)(b) GDPR).</p><p><b>Visitor counting:</b> The website stagepal.de and the web version count page views with Umami (umami.is), a privacy-friendly analytics service. No cookies are set and no IP addresses are stored. Only anonymised data is recorded: page viewed, referring page, browser, operating system, device type and country. The web version also counts a few anonymous events, such as whether the app was opened or installed, the trial was started or Pro was activated; names, licence keys and songs are not sent. Individuals cannot be identified and there is no cross-site tracking. The legal basis is our legitimate interest in privacy-friendly visitor counting (Art. 6(1)(f) GDPR).</p>
 <h4>6. Contact by email</h4><p>If you write to us, we use your details only to answer your request and delete them when they are no longer needed.</p>
 <h4>7. Your rights</h4><p>You have the right of access, rectification, erasure, restriction of processing, data portability and objection (Art. 15–21 GDPR). You can also lodge a complaint with a data protection supervisory authority.</p>`,
     agb: `<h3>Terms of use</h3><p>Last updated: ${LEGAL_DATE.en} · <span class="lg-note">The German version is legally binding.</span></p>
 <h4>1. Provider</h4><p>${APP_NAME} is provided by ${esc(O.name)} (see legal notice).</p>
 <h4>2. Service</h4><p>${APP_NAME} is a tool for musicians: your own repertoire with chords and lyrics, rhythm accompaniment, a rhythm editor and control by keyboard or foot switch. The app contains no song lyrics; you add your own content.</p>
-<h4>3. Your content</h4><p>You are responsible for the lyrics, chords, rhythms and audio files you add. Please only add content you are allowed to use. Your content stays on your device; we have no access to it. Remember to make regular backups.</p>
+<h4>3. Your content</h4><p>You are responsible for the lyrics, chords, rhythms and audio files you add. Please only add content you are allowed to use. Your content stays on your device; if you use Pro sync, it is stored encrypted on our server and we do not look at it. Remember to make regular backups.</p>
 <h4>4. Paid features</h4><p>Prices, duration, cancellation and your right of withdrawal are shown before any purchase. <span class="lg-miss">[To be added before paid features launch.]</span></p>
 <h4>5. Availability and liability</h4><p>We keep improving the app but cannot guarantee uninterrupted availability. Our liability follows the statutory limits of German law; your statutory warranty rights remain unaffected.</p>
 <h4>6. Final provisions</h4><p>German law applies. Mandatory consumer protection rules of your country of residence remain unaffected.</p>`,
@@ -6773,7 +6940,7 @@ const EN = {
   "Sıralama":"Sort","Sıralama: alfabetik / tempo":"Sort: A–Z / tempo","Alfabetik sıralı (tempoya göre için dokun)":"Sorted A–Z (tap to sort by tempo)","Tempoya göre sıralı (alfabetik için dokun)":"Sorted by tempo (tap for A–Z)",
   "Tempo yok":"No tempo","70 altı":"Under 70","130 ve üstü":"130 and up","hrk":"upb","krd":"bls","özg":"orig","oyun":"dance",
   "Listeyi gizle":"Hide list","Listeyi göster":"Show list","Listeye dön":"Back to list","Listenin başı":"Start of list","Listenin sonu":"End of list",
-  "Repertuarların":"Your repertoires","Bir repertuar seç ya da yenisini oluştur. Her mekan ya da program için ayrı bir repertuar yapabilirsin; şarkıların hepsinde ortaktır, birinde düzeltince hepsinde düzelir.":"Pick a repertoire or create a new one. Make a separate repertoire for each venue or show; your songs are shared, so a fix in one fixes them everywhere.","✉ Bize ulaşın":"✉ Contact us","Öneri, istek, şikâyet ya da bir hata mı buldun? “Bize ulaşın” ile doğrudan bize yaz, her mesajı okuyoruz.":"A suggestion, request, complaint or a bug? Write to us with “Contact us”, we read every message.","＋ Şarkılarımdan seç":"＋ Pick from my songs","Şarkılarımdan seç":"Pick from my songs","Tümünü seç":"Select all","Repertuarlar":"Repertoires","Sadece bu repertuardan çıkar":"Only remove from this repertoire","Tempo":"Tempo","İnsan":"Feel","Sesi azalt":"Volume down","Sesi artır":"Volume up","Daha düz":"Tighter","Daha canlı":"Looser","Ritim panelini gizle":"Hide rhythm panel","Ritim panelini göster":"Show rhythm panel","Paneli gizle":"Hide panel","Paneli göster":"Show panel","Şarkı içe aktar":"Import songs","⤓ Şarkı içe aktar":"⤓ Import songs","⤓ İçe aktar":"⤓ Import","Dosya seç":"Choose file","ya da dosyayı buraya sürükle":"or drop the file here","veya":"or","Akorlu şarkı metnini buraya yapıştır…":"Paste the song text with chords here…","Şarkıları bul":"Find songs","Eklenecek repertuar":"Add to repertoire","‹ Geri":"‹ Back","Not Defteri (.txt), Word (.docx) ya da ChordPro (.cho) dosyanı seç, veya akorlu metni aşağıya yapıştır. Akor satırları, sözler, şarkı adı, sanatçı ve kapo kendiliğinden ayrılır. Tek dosyada birden çok şarkı olabilir.":"Choose a Notepad (.txt), Word (.docx) or ChordPro (.cho) file, or paste the text with chords below. Chord lines, lyrics, title, artist and capo are separated automatically. One file can hold many songs.","Tuş takımını ya da ayak pedalını Bluetooth ile bağla. Bir tuşa dokun ya da tuş takımında bas: altında o tuşun <b>tek</b>, <b>çift</b> ve <b>basılı</b> ayarları açılır. Yeni tuş için <b>＋</b>.":"Connect your keypad or foot pedal via Bluetooth. Tap a key or press it on the keypad: its single, double and hold settings open below. Add a key with ＋.","Yanlış dokunmaya karşı koruma: ritim çalarken durdurmak için iki kez bas":"Accidental-press guard: press twice to stop while playing","Ritim makinesi: davulcular, bölümler, dolgular, insan hissi":"Rhythm machine: drummers, sections, fills, human feel","Ayak pedalı ve tuş takımıyla tam kontrol":"Full control from a foot pedal or keypad","Kendi ritmini yaz, kendi seslerini kullan":"Write your own rhythms, use your own sounds","Transpoze: şarkıyı tek dokunuşla istediğin tona taşı":"Transpose any song to any key with one tap","Sınırsız şarkı ve repertuar":"Unlimited songs and repertoires","En avantajlı":"Best value","Yıllık":"Yearly","Aylık":"Monthly","Ömür boyu":"Lifetime","aylık yalnızca 1,67 €":"only €1.67 a month","her ay":"every month","tek ödeme":"one payment","Satın alımları geri yükle":"Restore purchases","Lisans anahtarım var":"I have a licence key","Şimdilik değil":"Not now","Deneme ücretsizdir, ödeme bilgisi istenmez ve kendiliğinden ücretli plana dönmez. Yıllık plan bir yıl, ömür boyu plan süresiz geçerlidir. Satın aldıktan sonra lisans anahtarın e-postayla gelir. Ücretsiz planda şarkıların her zaman açık kalır.":"The trial is free, needs no payment details and never turns into a paid plan by itself. The yearly plan lasts one year, the lifetime plan never ends. After you buy, your licence key arrives by email. On the free plan your songs always stay open.","_old":"After the trial, the subscription renews automatically for the period you chose and is charged to your App Store or Google Play account. Cancel any time in the store's subscription settings. On the free plan your songs always stay open.","Kullanım koşulları":"Terms of use","Gizlilik":"Privacy","Sahneye hazır":"Ready for the stage","Düzenle":"Edit","Kapat":"Close","Kaydet":"Save","Vazgeç":"Cancel","Sil":"Delete","Evet, sil":"Yes, delete","Silinsin mi?":"Delete it?","Silindi":"Deleted","Silinemedi. Tekrar dene.":"Couldn't delete. Try again.",
+  "Repertuarların":"Your repertoires","Bir repertuar seç ya da yenisini oluştur. Her mekan ya da program için ayrı bir repertuar yapabilirsin; şarkıların hepsinde ortaktır, birinde düzeltince hepsinde düzelir.":"Pick a repertoire or create a new one. Make a separate repertoire for each venue or show; your songs are shared, so a fix in one fixes them everywhere.","✉ Bize ulaşın":"✉ Contact us","Öneri, istek, şikâyet ya da bir hata mı buldun? “Bize ulaşın” ile doğrudan bize yaz, her mesajı okuyoruz.":"A suggestion, request, complaint or a bug? Write to us with “Contact us”, we read every message.","＋ Şarkılarımdan seç":"＋ Pick from my songs","Şarkılarımdan seç":"Pick from my songs","Tümünü seç":"Select all","Repertuarlar":"Repertoires","Sadece bu repertuardan çıkar":"Only remove from this repertoire","Tempo":"Tempo","İnsan":"Feel","Sesi azalt":"Volume down","Sesi artır":"Volume up","Daha düz":"Tighter","Daha canlı":"Looser","Ritim panelini gizle":"Hide rhythm panel","Ritim panelini göster":"Show rhythm panel","Paneli gizle":"Hide panel","Paneli göster":"Show panel","Şarkı içe aktar":"Import songs","⤓ Şarkı içe aktar":"⤓ Import songs","⤓ İçe aktar":"⤓ Import","Dosya seç":"Choose file","ya da dosyayı buraya sürükle":"or drop the file here","veya":"or","Akorlu şarkı metnini buraya yapıştır…":"Paste the song text with chords here…","Şarkıları bul":"Find songs","Eklenecek repertuar":"Add to repertoire","‹ Geri":"‹ Back","Not Defteri (.txt), Word (.docx) ya da ChordPro (.cho) dosyanı seç, veya akorlu metni aşağıya yapıştır. Akor satırları, sözler, şarkı adı, sanatçı ve kapo kendiliğinden ayrılır. Tek dosyada birden çok şarkı olabilir.":"Choose a Notepad (.txt), Word (.docx) or ChordPro (.cho) file, or paste the text with chords below. Chord lines, lyrics, title, artist and capo are separated automatically. One file can hold many songs.","Tuş takımını ya da ayak pedalını Bluetooth ile bağla. Bir tuşa dokun ya da tuş takımında bas: altında o tuşun <b>tek</b>, <b>çift</b> ve <b>basılı</b> ayarları açılır. Yeni tuş için <b>＋</b>.":"Connect your keypad or foot pedal via Bluetooth. Tap a key or press it on the keypad: its single, double and hold settings open below. Add a key with ＋.","Yanlış dokunmaya karşı koruma: ritim çalarken durdurmak için iki kez bas":"Accidental-press guard: press twice to stop while playing","Ritim makinesi: davulcular, bölümler, dolgular, insan hissi":"Rhythm machine: drummers, sections, fills, human feel","Ayak pedalı ve tuş takımıyla tam kontrol":"Full control from a foot pedal or keypad","Kendi ritmini yaz, kendi seslerini kullan":"Write your own rhythms, use your own sounds","Transpoze: şarkıyı tek dokunuşla istediğin tona taşı":"Transpose any song to any key with one tap","Sınırsız şarkı ve repertuar":"Unlimited songs and repertoires","Repertuarın 3 cihazında, otomatik eşitlenir":"Your repertoire on 3 devices, synced automatically","En avantajlı":"Best value","Yıllık":"Yearly","Aylık":"Monthly","Ömür boyu":"Lifetime","aylık yalnızca 1,67 €":"only €1.67 a month","her ay":"every month","tek ödeme":"one payment","Satın alımları geri yükle":"Restore purchases","Lisans anahtarım var":"I have a licence key","Şimdilik değil":"Not now","Deneme ücretsizdir, ödeme bilgisi istenmez ve kendiliğinden ücretli plana dönmez. Yıllık plan bir yıl, ömür boyu plan süresiz geçerlidir. Satın aldıktan sonra lisans anahtarın e-postayla gelir. Ücretsiz planda şarkıların her zaman açık kalır.":"The trial is free, needs no payment details and never turns into a paid plan by itself. The yearly plan lasts one year, the lifetime plan never ends. After you buy, your licence key arrives by email. On the free plan your songs always stay open.","_old":"After the trial, the subscription renews automatically for the period you chose and is charged to your App Store or Google Play account. Cancel any time in the store's subscription settings. On the free plan your songs always stay open.","Kullanım koşulları":"Terms of use","Gizlilik":"Privacy","Sahneye hazır":"Ready for the stage","Düzenle":"Edit","Kapat":"Close","Kaydet":"Save","Vazgeç":"Cancel","Sil":"Delete","Evet, sil":"Yes, delete","Silinsin mi?":"Delete it?","Silindi":"Deleted","Silinemedi. Tekrar dene.":"Couldn't delete. Try again.",
   "Kaydedildi":"Saved","Kaydedilemedi":"Couldn't save","Kaydedilemedi, tekrar dene":"Couldn't save, try again","Kaydediliyor…":"Saving…","Kayıtlı ✓":"Saved ✓",
   "Kaydedilemedi. Bağlantını kontrol edip tekrar dene.":"Couldn't save. Check your connection and try again.","Bağlantı sorunu oldu. Tekrar dene.":"There was a connection problem. Try again.",
   "Kayıt alanı doldu. Birkaç eski şarkıyı silip tekrar dene.":"Storage is full. Delete a few old songs and try again.","Kayıt yeri şu an açılamadı. İnternet bağlantını kontrol edip tekrar dene.":"Storage couldn't be opened. Check your internet connection and try again.",
