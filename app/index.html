@@ -1201,6 +1201,10 @@ body{margin:0}
 .pro-l{display:grid;grid-template-columns:auto 1fr;gap:10px 18px;width:100%;margin:4px 0;padding:14px 16px;border:1px solid #33373f;border-radius:12px;background:#1b1e24;font-size:15px}
 .pro-l dt{color:#b9bec7;text-align:left}.pro-l dd{margin:0;text-align:right;font-weight:700;color:#f1f1ef;overflow-wrap:anywhere}
 .probox .pay-cta{width:100%}
+#proBox .probox .pro-dev{margin:0;font-size:14px}
+#devBox .probox .pro-p{margin:-4px 0 0;color:#b9bec7;font-size:15px;line-height:1.5}
+#devBox .lic-msg:empty{display:none}
+.probox .pay-cta:disabled{opacity:.55}
 .pro-key{border:0;background:none;color:#e8eaee;font:600 13px var(--f-ui);padding:6px 0;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
 .pro-key[hidden]{display:none}
 
@@ -1981,8 +1985,18 @@ button,[role="button"],.tapbig,#rhythm *{touch-action:manipulation}
   <b class="pro-h" id="proH"></b>
   <p class="pro-p" id="proP"></p>
   <dl class="pro-l" id="proL"></dl>
+  <p class="pro-p pro-dev" id="proDev" hidden></p>
   <button type="button" class="pay-cta" id="proOk"></button>
   <button type="button" class="pro-key" id="proKey"></button>
+</div></div>
+<div class="askwrap" id="devBox" hidden role="dialog" aria-modal="true" aria-labelledby="devH"><div class="askbox paybox probox" data-noi18n>
+  <button type="button" class="pay-x" id="devClose" aria-label="Kapat / Close">×</button>
+  <span class="pro-tick" aria-hidden="true"><svg viewBox="0 0 24 24" width="34" height="34" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="12" height="16" rx="2"/><rect x="17" y="10" width="5" height="10" rx="1.2"/></svg></span>
+  <b class="pro-h" id="devH"></b>
+  <p class="pro-p" id="devP"></p>
+  <p class="lic-msg" id="devMsg" role="status"></p>
+  <button type="button" class="pay-cta" id="devOk"></button>
+  <button type="button" class="pro-key" id="devNo"></button>
 </div></div>
 <div class="askwrap" id="legalBox" hidden role="dialog" aria-label="Hakkında ve yasal bilgiler"><div class="askbox lgbox">
   <div class="gm-top"><b>Hakkında ve yasal bilgiler</b><button type="button" class="btn" id="lgClose">Kapat</button></div>
@@ -2001,6 +2015,7 @@ button,[role="button"],.tapbig,#rhythm *{touch-action:manipulation}
   const PUB = "9gMCDMCBZgQ7ohEYbGpEDCPzY6hAFQboypBhLRqB-zE";
   const SHOP = null;            // ödeme sayfası açılınca: "https://stagepal.de/satin-al" gibi; o zamana kadar "çok yakında"
   const TRIAL_DAYS = 30;
+  const DEVICES = "https://stagepal-lizenz.stagepal-app.workers.dev";         // lisans sunucusunun adresi (server/worker.js); null iken cihaz sınırı kapalı
   const ub = s => { s = s.replace(/-/g, "+").replace(/_/g, "/"); while(s.length % 4) s += "="; return Uint8Array.from(atob(s), c => c.charCodeAt(0)); };
   const LSg = k => { try{ return localStorage.getItem(k); }catch(e){ return null; } };
   const LSs = (k, v) => { try{ v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); }catch(e){} };
@@ -2030,11 +2045,31 @@ button,[role="button"],.tapbig,#rhythm *{touch-action:manipulation}
       if(r.ok){ const j = await r.json(); if(Array.isArray(j.revoked)){ revoked = j.revoked.map(String); LSs("sp.revoked", JSON.stringify(revoked)); } }
     }catch(e){}
   }
+  /* Cihaz sınırı: lisans en fazla 3 cihazda. Cihaz bir kez kaydedilir, sonra internet varken günde en çok bir kez yoklanır.
+     Sunucuya ulaşılamazsa Pro açık kalır: sahnede kimse internet yüzünden kapıda kalmaz. */
+  const devId = () => { let d = LSg("sp.dev"); if(!/^[a-f0-9]{32}$/.test(d || "")){ d = [...crypto.getRandomValues(new Uint8Array(16))].map(x => x.toString(16).padStart(2, "0")).join(""); LSs("sp.dev", d); } return d; };
+  const devKind = () => { const u = navigator.userAgent; return /iPad/.test(u) || (/Macintosh/.test(u) && navigator.maxTouchPoints > 1) ? "iPad" : /iPhone|iPod/.test(u) ? "iPhone" : /Android/.test(u) ? "Android" : /Windows/.test(u) ? "Windows" : /Macintosh/.test(u) ? "Mac" : "Browser"; };
+  const devInfo = () => { try{ return JSON.parse(LSg("sp.devs") || "null"); }catch(e){ return null; } };
+  async function syncDevice(key, replace){
+    if(!DEVICES) return null;
+    try{
+      const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 5000);
+      const r = await fetch(DEVICES + "/device", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ key, dev: devId(), kind: devKind(), replace: !!replace }), signal: ctl.signal }); clearTimeout(t);
+      if(!r.ok) return null;
+      const j = await r.json(); if(typeof j.ok !== "boolean") return null;
+      j.at = Date.now(); LSs("sp.devs", JSON.stringify(j)); return j;
+    }catch(e){ return null; }
+  }
   async function status(){
     const p0 = await check(LSg("sp.lic"));
     if(p0 && navigator.onLine !== false) await refreshRevoked();
     let p = p0, wasRevoked = false;
     if(p && p.i && revoked.includes(String(p.i))){ LSs("sp.lic", null); p = null; wasRevoked = true; }
+    if(p && DEVICES){
+      let d = devInfo();
+      if(navigator.onLine !== false && (!d || !d.ok || Math.abs(Date.now() - d.at) > 864e5)) d = (await syncDevice(p.key)) || d;
+      if(d && !d.ok){ const u = trialUntil(), tr = !!u && Date.parse(u) > Date.now(); return { active: tr, trial: tr, until: tr ? u : null, trialUsed: !!u, deviceLimit: d }; }
+    }
     if(p){
       if(p.p === "l") return { active: true, lifetime: true, name: p.n || "" };
       return { active: true, until: p.u + "T23:59:59Z", name: p.n || "" };
@@ -2057,7 +2092,11 @@ button,[role="button"],.tapbig,#rhythm *{touch-action:manipulation}
     async activate(key){ const p = await check(key); if(!p) throw { bad: true };
       await refreshRevoked(); if(p.i && revoked.includes(String(p.i))) throw { revoked: true };
       if(p.p !== "l" && Date.parse(p.u + "T23:59:59Z") < Date.now()) throw { expired: true, until: p.u };
+      if(LSg("sp.lic") !== p.key) LSs("sp.devs", null);
       LSs("sp.lic", p.key); return status(); },
+    // cihaz sınırı doluyken "Bu cihazda kullan": en uzun süredir açılmayan cihazın yerine geçer
+    async useHere(){ const d = await syncDevice(LSg("sp.lic"), true); if(!d) throw { offline: true }; return status(); },
+    devices: () => DEVICES ? devInfo() : null,
     licenseKey: () => LSg("sp.lic"),
     async purchase(plan){
       if(!SHOP) throw { soon: true };
@@ -5248,9 +5287,32 @@ function openProBox(fresh){
   if(c.name) L.append(...row(rL("Lisans sahibi", "Licensed to"), c.name));
   L.append(...row(rL("Plan", "Plan"), c.lifetime ? rL("Ömür boyu", "Lifetime") : rL("Yıllık", "Yearly")));
   L.append(...row(c.lifetime || !c.until ? rL("Geçerlilik", "Valid") : rL("Geçerlilik", "Valid until"), c.lifetime || !c.until ? rL("Süresiz", "No end date") : new Date(String(c.until).slice(0, 10) + "T12:00:00").toLocaleDateString(rL("tr-TR", "en-GB"), { day: "numeric", month: "long", year: "numeric" }) + rL(" tarihine kadar", "")));
+  const dv = LIC && SP_BILLING.devices && SP_BILLING.devices();
+  $("proDev").hidden = !(dv && dv.ok);
+  if(dv && dv.ok){
+    L.append(...row(rL("Cihazlar", "Devices"), dv.used + " / " + dv.max));
+    $("proDev").textContent = rL("Başka bir cihazında da kullanmak için e-postandaki bağlantıyı orada aç. Lisansın " + dv.max + " cihaza kadar geçerli.", "To use Pro on another device of yours, open the link from your email there. Your licence covers up to " + dv.max + " devices.");
+  }
   $("proOk").textContent = fresh ? rL("Başla", "Get started") : rL("Tamam", "OK");
   $("proKey").textContent = rL("Başka bir anahtar gir", "Enter another key"); $("proKey").hidden = !!c.lifetime;
   $("proBox").hidden = false; $("proOk").focus({ preventScroll: true });
+}
+// lisans zaten 3 cihazda açıksa: tek dokunuşla bu cihaza al
+function openDevBox(d){
+  if(window.spTrack) spTrack("Cihaz sınırı soruldu");
+  const full = d.why !== "moves", o = d.oldest || {};
+  const name = { Browser: rL("bir tarayıcı", "a browser") }[o.kind] || o.kind || "";
+  const days = o.seen ? Math.max(0, Math.floor((Date.now() - o.seen) / 864e5)) : 0;
+  const when = days === 0 ? rL("bugün", "today") : days === 1 ? rL("dün", "yesterday") : rL(days + " gün önce", days + " days ago");
+  $("devH").textContent = full ? rL("Lisansın " + d.max + " cihazda açık", "Your licence is on " + d.max + " devices") : rL("Bu ay çok cihaz değiştirdin", "Too many device changes this month");
+  $("devP").textContent = full ? rL("Burada kullanırsan en uzun süredir açılmayan cihazda Pro kapanır: " + name + ", son kullanım " + when + ". O cihazdaki şarkıların silinmez.", "If you use it here, Pro turns off on the device you haven't opened for the longest time: " + name + ", last used " + when + ". The songs on that device stay.")
+    : rL("Lisansını şimdilik yeni bir cihaza alamıyoruz. Yardım için support@stagepal.de adresine yaz.", "We can't move your licence to a new device right now. Write to support@stagepal.de and we'll help.");
+  $("devMsg").textContent = ""; $("devOk").disabled = false;
+  $("devOk").dataset.act = full ? "use" : "close";
+  $("devOk").textContent = full ? rL("Bu cihazda kullan", "Use on this device") : rL("Tamam", "OK");
+  $("devNo").textContent = rL("Şimdi değil", "Not now"); $("devNo").hidden = !full;
+  $("payBox").hidden = $("licBox").hidden = $("proBox").hidden = true;
+  $("devBox").hidden = false; $("devOk").focus({ preventScroll: true });
 }
 function updatePro(){
   const free = !isPro();
@@ -5330,13 +5392,21 @@ function songSizeProblem(body){
   return null;
 }
 async function payDone(r){
+  if(r && r.active && window.spTrack) spTrack(r.trial ? "Deneme başladı" : "Pro etkinleşti");
   if(r && r.active){ LS.set("sp.pro", { active: true, until: r.until || null, lifetime: !!r.lifetime, trial: !!r.trial, name: r.name || "", checked: new Date().toISOString() }); }
   updatePro();
   if(isPro() && r && r.active && !r.trial && LIC){ $("payBox").hidden = true; openProBox(true); return; }
   if(isPro()){ $("payBox").hidden = true; toast(rL("Pro açıldı, iyi sahneler!", "Pro unlocked, have a great show!")); }
 }
-$("proBtn").onclick = () => { if(LIC && isPro() && !proCache().trial) openProBox(false); else openPaywall("home"); };
+$("proBtn").onclick = () => { const dv = LIC && SP_BILLING.devices(); if(dv && !dv.ok && SP_BILLING.licenseKey()) openDevBox(dv); else if(LIC && isPro() && !proCache().trial) openProBox(false); else openPaywall("home"); };
 $("proOk").onclick = $("proClose").onclick = () => { $("proBox").hidden = true; };
+$("devClose").onclick = $("devNo").onclick = () => { $("devBox").hidden = true; };
+$("devOk").onclick = async () => {
+  if($("devOk").dataset.act !== "use"){ $("devBox").hidden = true; return; }
+  $("devOk").disabled = true; $("devMsg").textContent = "";
+  try{ const r = await SP_BILLING.useHere(); if(r.deviceLimit) openDevBox(r.deviceLimit); else { $("devBox").hidden = true; payDone(r); } }
+  catch(e){ $("devMsg").textContent = rL("Bunun için internet gerekiyor. Bağlanıp yeniden dene.", "This needs an internet connection. Connect and try again."); $("devOk").disabled = false; }
+};
 $("proKey").onclick = () => { $("proBox").hidden = true; $("payRestore").click(); };
 document.querySelectorAll("#payBox .pay-plan").forEach(b => b.onclick = () => { payPlan = b.dataset.plan; drawPayPlan(); if(isPro()){ $("payBuy").textContent = rL("Pro açık ✓", "Pro is on ✓"); $("paySub").textContent = ""; } });
 $("payBuy").onclick = async () => {
@@ -5381,7 +5451,7 @@ function openLic(){
   $("licIn").value = ""; $("licBox").hidden = false;
 }
 async function activateLic(key){
-  try{ const r = await SP_BILLING.activate(key); payDone(r); $("licBox").hidden = true; return true; }
+  try{ const r = await SP_BILLING.activate(key); if(r.deviceLimit){ openDevBox(r.deviceLimit); return true; } payDone(r); $("licBox").hidden = true; return true; }
   catch(e){
     const t = e && e.revoked ? rL("Bu lisans anahtarı iptal edildi. Bir yanlışlık varsa support@stagepal.de adresine yaz.", "This licence key was revoked. If this is a mistake, write to support@stagepal.de.") : e && e.expired ? rL("Bu anahtarın süresi " + e.until + " tarihinde dolmuş.", "This key expired on " + e.until + ".") : rL("Bu anahtar geçerli değil. Eksiksiz kopyaladığından emin ol.", "This key isn't valid. Make sure you copied all of it.");
     $("licMsg").textContent = t; $("licMsg").classList.remove("ok"); return t;
@@ -5398,7 +5468,7 @@ if(LIC && SP_BILLING.linkKey) setTimeout(() => activateFromLink(SP_BILLING.linkK
 // StagePal zaten açıkken bağlantıya dokunulursa sayfa yeniden yüklenmez, sadece adresin # kısmı değişir
 if(LIC && SP_BILLING.takeLinkKey) addEventListener("hashchange", () => { const k = SP_BILLING.takeLinkKey(); if(k) activateFromLink(k); });
 // mağaza sürümünde açılışta aboneliği sessizce doğrula (internet varsa)
-if(window.SP_BILLING && SP_BILLING.status){ SP_BILLING.status().then(r => { if(r && r.revoked) setTimeout(() => toast(rL("Bu lisans anahtarı iptal edildi. Bir yanlışlık varsa support@stagepal.de adresine yaz.", "This licence key was revoked. If this is a mistake, write to support@stagepal.de.")), 1500);
+if(window.SP_BILLING && SP_BILLING.status){ SP_BILLING.status().then(r => { if(r && r.deviceLimit && !SP_BILLING.linkKey) setTimeout(() => openDevBox(r.deviceLimit), 700); if(r && r.revoked) setTimeout(() => toast(rL("Bu lisans anahtarı iptal edildi. Bir yanlışlık varsa support@stagepal.de adresine yaz.", "This licence key was revoked. If this is a mistake, write to support@stagepal.de.")), 1500);
   if(r){ LS.set("sp.pro", { active: !!r.active, until: r.until || null, lifetime: !!r.lifetime, trial: !!r.trial, name: r.name || "", checked: new Date().toISOString() }); updatePro(); } }).catch(() => {}); }
 setTimeout(updatePro, 0);
 $("homeBtn").onclick = showHome;
@@ -6588,7 +6658,7 @@ if(!LS.get("sp.guided", false)){ LS.set("sp.guided", true); setTimeout(openGuide
    Almanca metin hukuken geçerli olandır; Türkçe ve İngilizce bilgi amaçlıdır. Adres eklenene kadar taslak işareti görünür. */
 const APP_NAME = "StagePal Repertoire";
 const LEGAL_OWNER = { name: "Gökhan Avsar", brand: "AGA Software", email: "support@stagepal.de", address: "Dr.-Prior-Str. 49\n66763 Dillingen/Saar\nDeutschland" };
-const LEGAL_DATE = { de: "November 2026", tr: "Kasım 2026", en: "November 2026" };
+const LEGAL_DATE = { de: "Dezember 2026", tr: "Aralık 2026", en: "December 2026" };
 const LEGAL_DRAFT = !LEGAL_OWNER.address;
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 function legalAddr(l){ return LEGAL_OWNER.address ? esc(LEGAL_OWNER.address).replace(/\n/g, "<br>") : '<span class="lg-miss">' + ({ de: "[Postanschrift wird ergänzt]", tr: "[Posta adresi eklenecek]", en: "[Postal address to be added]" }[l]) + "</span>"; }
@@ -6603,7 +6673,8 @@ function legalTexts(l){
 <h4>2. Das Wichtigste in Kürze</h4><p>${APP_NAME} funktioniert ohne Registrierung und ohne Benutzerkonto. Es gibt keine Werbung und kein Tracking. Nur die Website und die Web-Version zählen Seitenaufrufe anonym und ohne Cookies (siehe Abschnitt 5). Deine Songs, Rhythmen, eigenen Sounds und Einstellungen werden nur auf deinem Gerät gespeichert und nicht an uns übertragen.</p>
 <h4>3. Speicherung auf deinem Gerät</h4><p>Die App speichert Daten im lokalen Speicher deines Browsers bzw. Geräts (IndexedDB, localStorage). Dies ist für die Funktion der App unbedingt erforderlich (§ 25 Abs. 2 Nr. 2 TDDDG); eine Einwilligung ist dafür nicht nötig. Du kannst die Daten jederzeit in der App löschen oder indem du die App bzw. die Website-Daten in deinem Browser entfernst. Audiodateien, die du für eigene Sounds auswählst, werden nur auf deinem Gerät verarbeitet. Die App nutzt kein Mikrofon.</p>
 <h4>4. Hosting der Web-App</h4><p>Die Web-App wird über GitHub Pages bereitgestellt (GitHub, Inc., 88 Colin P. Kelly Jr. Street, San Francisco, CA 94107, USA). Beim Aufruf verarbeitet GitHub technisch notwendige Daten wie deine IP-Adresse, Datum und Uhrzeit sowie Browser-Informationen in Server-Protokollen, um die Seite auszuliefern und die Sicherheit zu gewährleisten. Rechtsgrundlage ist unser berechtigtes Interesse an einer sicheren und zuverlässigen Bereitstellung (Art. 6 Abs. 1 lit. f DSGVO). Eine Übermittlung in die USA kann stattfinden; sie stützt sich auf den Angemessenheitsbeschluss der EU-Kommission (EU-US Data Privacy Framework), soweit der Anbieter zertifiziert ist, bzw. auf Standardvertragsklauseln. Schriftarten sind in der App enthalten und werden nicht von Drittanbietern geladen.</p>
-<h4>5. Web-Version, Lizenz und Kauf</h4><p>Die Web-Version unter stagepal.de/app und die Android-App speichern deine Songs, Einstellungen und einen eventuellen Lizenzschlüssel nur auf deinem Gerät (im Speicher des Browsers bzw. der App); wir erhalten diese Daten nicht. Der Lizenzschlüssel enthält den Namen, den du beim Kauf angegeben hast, und wird ohne Internetverbindung geprüft. Käufe wickelt ein Zahlungsdienstleister ab, der dabei als Verkäufer auftritt; welcher Anbieter das ist und welche Daten er verarbeitet, siehst du vor dem Kauf auf der Bezahlseite. Wir erhalten von ihm keine vollständigen Zahlungsdaten.</p><p><b>Reichweitenmessung:</b> Die Website stagepal.de und die Web-Version zählen Seitenaufrufe mit Umami (umami.is), einem datenschutzfreundlichen Analysedienst. Es werden keine Cookies gesetzt und keine IP-Adressen gespeichert. Erfasst werden nur anonymisierte Angaben: aufgerufene Seite, verweisende Seite, Browser, Betriebssystem, Gerätetyp und Land. Rückschlüsse auf einzelne Personen sind nicht möglich, und es findet kein seitenübergreifendes Tracking statt. Rechtsgrundlage ist unser berechtigtes Interesse an einer datensparsamen Reichweitenmessung (Art. 6 Abs. 1 lit. f DSGVO).</p>
+<h4>5. Web-Version, Lizenz und Kauf</h4><p>Die Web-Version unter stagepal.de/app und die Android-App speichern deine Songs, Einstellungen und einen eventuellen Lizenzschlüssel nur auf deinem Gerät (im Speicher des Browsers bzw. der App); Songs und Einstellungen erhalten wir nicht. Zur Prüfung der Lizenz siehe „Geräte-Limit“. Der Lizenzschlüssel enthält den Namen, den du beim Kauf angegeben hast, und wird ohne Internetverbindung geprüft. Käufe wickelt ein Zahlungsdienstleister ab, der dabei als Verkäufer auftritt; welcher Anbieter das ist und welche Daten er verarbeitet, siehst du vor dem Kauf auf der Bezahlseite. Wir erhalten von ihm keine vollständigen Zahlungsdaten.</p>
+<p><b>Geräte-Limit:</b> Eine Pro-Lizenz gilt auf bis zu drei Geräten. Dafür sendet die App beim Aktivieren und danach höchstens einmal am Tag den Lizenzschlüssel, eine zufällig erzeugte Gerätenummer und den Gerätetyp (zum Beispiel „iPad“) an unseren Lizenzserver bei Cloudflare (Cloudflare, Inc., als Auftragsverarbeiter; Datenbank in der Europäischen Union). Der Lizenzschlüssel enthält deinen Namen; der Server prüft ihn nur und speichert ihn nicht. Gespeichert werden ausschließlich die Lizenznummer, die Gerätenummer, der Gerätetyp und die Zeitpunkte der Anmeldung und der letzten Nutzung, aber keine Namen, E-Mail-Adressen oder IP-Adressen; die Protokollierung von Anfragen ist abgeschaltet. Einträge von Geräten, die 13 Monate nicht genutzt wurden, werden automatisch gelöscht. Rechtsgrundlage ist die Erfüllung des Lizenzvertrags (Art. 6 Abs. 1 lit. b DSGVO). Ohne Internetverbindung funktioniert Pro weiter.</p><p><b>Reichweitenmessung:</b> Die Website stagepal.de und die Web-Version zählen Seitenaufrufe mit Umami (umami.is), einem datenschutzfreundlichen Analysedienst. Es werden keine Cookies gesetzt und keine IP-Adressen gespeichert. Erfasst werden nur anonymisierte Angaben: aufgerufene Seite, verweisende Seite, Browser, Betriebssystem, Gerätetyp und Land. In der Web-Version werden zusätzlich einige anonyme Ereignisse gezählt, etwa ob die App geöffnet oder installiert, die Testphase gestartet oder Pro aktiviert wurde; Namen, Lizenzschlüssel und Songs werden dabei nicht übermittelt. Rückschlüsse auf einzelne Personen sind nicht möglich, und es findet kein seitenübergreifendes Tracking statt. Rechtsgrundlage ist unser berechtigtes Interesse an einer datensparsamen Reichweitenmessung (Art. 6 Abs. 1 lit. f DSGVO).</p>
 <h4>6. Kontakt per E-Mail</h4><p>Wenn du uns schreibst, verarbeiten wir deine Angaben, um deine Anfrage zu beantworten (Art. 6 Abs. 1 lit. b bzw. f DSGVO). Wir löschen sie, wenn sie nicht mehr erforderlich sind und keine gesetzlichen Aufbewahrungspflichten bestehen.</p>
 <h4>7. Deine Rechte</h4><p>Du hast das Recht auf Auskunft, Berichtigung, Löschung, Einschränkung der Verarbeitung, Datenübertragbarkeit und Widerspruch (Art. 15–21 DSGVO). Außerdem kannst du dich bei einer Datenschutz-Aufsichtsbehörde beschweren, z. B. an deinem Wohnort.</p>`,
     agb: `<h3>Nutzungsbedingungen</h3><p>Stand: ${LEGAL_DATE.de}</p>
@@ -6625,7 +6696,8 @@ function legalTexts(l){
 <h4>2. Kısaca</h4><p>${APP_NAME} kayıt olmadan ve hesap açmadan çalışır. Reklam ve kullanıcı takibi yoktur. Yalnızca web sitesi ve web sürümü sayfa görüntülemelerini çerezsiz ve anonim olarak sayar (bkz. 5. bölüm). Şarkıların, ritimlerin, kendi seslerin ve ayarların sadece senin cihazında saklanır, bize gönderilmez.</p>
 <h4>3. Cihazında saklanan veriler</h4><p>Uygulama verileri tarayıcının ya da cihazın yerel deposunda (IndexedDB, localStorage) tutar. Bu, uygulamanın çalışması için zorunludur (§ 25 Abs. 2 Nr. 2 TDDDG); bunun için onay gerekmez. Verileri uygulamadan ya da tarayıcıdan site verilerini silerek istediğin zaman silebilirsin. Kendi sesin için seçtiğin ses dosyaları sadece cihazında işlenir. Uygulama mikrofon kullanmaz.</p>
 <h4>4. Web uygulamasının barındırılması</h4><p>Web uygulaması GitHub Pages üzerinden sunulur (GitHub, Inc., ABD). Sayfa açıldığında GitHub, sayfayı iletmek ve güvenliği sağlamak için IP adresin, tarih-saat ve tarayıcı bilgisi gibi teknik verileri sunucu kayıtlarında işler (GDPR md. 6/1 f). Verilerin ABD'ye aktarımı AB-ABD Veri Gizliliği Çerçevesi ya da standart sözleşme maddelerine dayanır. Yazı tipleri uygulamanın içindedir, başka sunuculardan yüklenmez.</p>
-<h4>5. Web sürümü, lisans ve satın alma</h4><p>stagepal.de/app adresindeki web sürümü ve Android uygulaması şarkılarını, ayarlarını ve varsa lisans anahtarını yalnızca cihazında (tarayıcının ya da uygulamanın belleğinde) tutar; bu veriler bize gelmez. Lisans anahtarı satın alırken verdiğin adı içerir ve internetsiz doğrulanır. Satın almaları, satıcı olarak da görünen bir ödeme hizmeti yürütür; bunun hangi hizmet olduğunu ve hangi verileri işlediğini satın almadan önce ödeme sayfasında görürsün. Bu hizmetten bize tam ödeme bilgisi gelmez.</p><p><b>Ziyaret sayımı:</b> stagepal.de sitesi ve web sürümü sayfa görüntülemelerini gizlilik dostu bir analiz hizmeti olan Umami (umami.is) ile sayar. Çerez kullanılmaz, IP adresi saklanmaz. Yalnızca anonim bilgiler kaydedilir: açılan sayfa, gelinen sayfa, tarayıcı, işletim sistemi, cihaz türü ve ülke. Bu bilgilerden kişiler tanınamaz ve siteler arası takip yapılmaz. Hukuki dayanak, az veriyle ziyaret sayımı yapmaktaki meşru menfaatimizdir (GVKT md. 6/1 f).</p>
+<h4>5. Web sürümü, lisans ve satın alma</h4><p>stagepal.de/app adresindeki web sürümü ve Android uygulaması şarkılarını, ayarlarını ve varsa lisans anahtarını yalnızca cihazında (tarayıcının ya da uygulamanın belleğinde) tutar; şarkıların ve ayarların bize gelmez. Lisans doğrulaması için “Cihaz sınırı” bölümüne bak. Lisans anahtarı satın alırken verdiğin adı içerir ve internetsiz doğrulanır. Satın almaları, satıcı olarak da görünen bir ödeme hizmeti yürütür; bunun hangi hizmet olduğunu ve hangi verileri işlediğini satın almadan önce ödeme sayfasında görürsün. Bu hizmetten bize tam ödeme bilgisi gelmez.</p>
+<p><b>Cihaz sınırı:</b> Bir Pro lisansı en fazla üç cihazda geçerlidir. Bunun için uygulama, Pro etkinleşirken ve sonra günde en çok bir kez lisans anahtarını, rastgele üretilmiş bir cihaz numarasını ve cihaz türünü (örneğin “iPad”) Cloudflare’deki lisans sunucumuza gönderir (Cloudflare, Inc., veri işleyen olarak; veritabanı Avrupa Birliği’nde). Lisans anahtarı adını içerir; sunucu onu yalnızca doğrular, saklamaz. Yalnızca lisans numarası, cihaz numarası, cihaz türü ile kayıt ve son kullanım zamanları saklanır; ad, e-posta adresi ya da IP adresi saklanmaz, istek kayıtları kapalıdır. 13 ay kullanılmayan cihazların kaydı kendiliğinden silinir. Hukuki dayanak lisans sözleşmesinin yerine getirilmesidir (GVKT md. 6/1 b). İnternet olmadan da Pro çalışmaya devam eder.</p><p><b>Ziyaret sayımı:</b> stagepal.de sitesi ve web sürümü sayfa görüntülemelerini gizlilik dostu bir analiz hizmeti olan Umami (umami.is) ile sayar. Çerez kullanılmaz, IP adresi saklanmaz. Yalnızca anonim bilgiler kaydedilir: açılan sayfa, gelinen sayfa, tarayıcı, işletim sistemi, cihaz türü ve ülke. Web sürümü ayrıca birkaç anonim olayı sayar: uygulamanın açılması ya da kurulması, denemenin başlaması, Pro’nun etkinleşmesi gibi; ad, lisans anahtarı ve şarkılar gönderilmez. Bu bilgilerden kişiler tanınamaz ve siteler arası takip yapılmaz. Hukuki dayanak, az veriyle ziyaret sayımı yapmaktaki meşru menfaatimizdir (GVKT md. 6/1 f).</p>
 <h4>6. E-posta ile iletişim</h4><p>Bize yazdığında bilgilerini sadece sorunu yanıtlamak için kullanırız ve artık gerekmediğinde sileriz.</p>
 <h4>7. Hakların</h4><p>Bilgi alma, düzeltme, silme, işlemeyi kısıtlama, veri taşınabilirliği ve itiraz hakların vardır (GDPR md. 15–21). Ayrıca bir veri koruma denetim makamına şikâyette bulunabilirsin.</p>`,
     agb: `<h3>Kullanım koşulları</h3><p>Tarih: ${LEGAL_DATE.tr} · <span class="lg-note">Hukuken geçerli olan Almanca metindir.</span></p>
@@ -6647,7 +6719,8 @@ function legalTexts(l){
 <h4>2. In short</h4><p>${APP_NAME} works without registration or an account. There are no ads and no tracking. Only the website and the web version count page views anonymously and without cookies (see section 5). Your songs, rhythms, own sounds and settings are stored only on your device and are not sent to us.</p>
 <h4>3. Storage on your device</h4><p>The app stores data in your browser's or device's local storage (IndexedDB, localStorage). This is strictly necessary for the app to work (§ 25 (2) no. 2 TDDDG), so no consent is required. You can delete the data at any time in the app or by removing the app or site data in your browser. Audio files you choose for your own sounds are processed only on your device. The app does not use the microphone.</p>
 <h4>4. Hosting of the web app</h4><p>The web app is served via GitHub Pages (GitHub, Inc., USA). When you open it, GitHub processes technically necessary data such as your IP address, date and time and browser information in server logs to deliver the page and keep it secure (Art. 6 (1) (f) GDPR). Transfers to the USA rely on the EU-US Data Privacy Framework or standard contractual clauses. Fonts are bundled with the app and are not loaded from third parties.</p>
-<h4>5. Web version, licence and purchase</h4><p>The web version at stagepal.de/app and the Android app keep your songs, settings and any licence key only on your device (in the browser's or the app's storage); we do not receive this data. The licence key contains the name you gave when buying and is checked without an internet connection. Purchases are handled by a payment provider that acts as the seller; which provider that is and what data it processes is shown on the checkout page before you buy. We do not receive full payment details from it.</p><p><b>Visitor counting:</b> The website stagepal.de and the web version count page views with Umami (umami.is), a privacy-friendly analytics service. No cookies are set and no IP addresses are stored. Only anonymised data is recorded: page viewed, referring page, browser, operating system, device type and country. Individuals cannot be identified and there is no cross-site tracking. The legal basis is our legitimate interest in privacy-friendly visitor counting (Art. 6(1)(f) GDPR).</p>
+<h4>5. Web version, licence and purchase</h4><p>The web version at stagepal.de/app and the Android app keep your songs, settings and any licence key only on your device (in the browser's or the app's storage); we do not receive your songs or settings. For the licence check, see “Device limit”. The licence key contains the name you gave when buying and is checked without an internet connection. Purchases are handled by a payment provider that acts as the seller; which provider that is and what data it processes is shown on the checkout page before you buy. We do not receive full payment details from it.</p>
+<p><b>Device limit:</b> A Pro licence works on up to three devices. For this, the app sends the licence key, a randomly generated device number and the device type (for example “iPad”) to our licence server at Cloudflare (Cloudflare, Inc., as our processor; database in the European Union) when you activate Pro and after that at most once a day. The licence key contains your name; the server only checks it and does not store it. Only the licence number, the device number, the device type and the times of registration and last use are stored, but no names, email addresses or IP addresses; request logging is switched off. Entries for devices not used for 13 months are deleted automatically. The legal basis is the performance of the licence contract (Art. 6(1)(b) GDPR). Pro keeps working without an internet connection.</p><p><b>Visitor counting:</b> The website stagepal.de and the web version count page views with Umami (umami.is), a privacy-friendly analytics service. No cookies are set and no IP addresses are stored. Only anonymised data is recorded: page viewed, referring page, browser, operating system, device type and country. The web version also counts a few anonymous events, such as whether the app was opened or installed, the trial was started or Pro was activated; names, licence keys and songs are not sent. Individuals cannot be identified and there is no cross-site tracking. The legal basis is our legitimate interest in privacy-friendly visitor counting (Art. 6(1)(f) GDPR).</p>
 <h4>6. Contact by email</h4><p>If you write to us, we use your details only to answer your request and delete them when they are no longer needed.</p>
 <h4>7. Your rights</h4><p>You have the right of access, rectification, erasure, restriction of processing, data portability and objection (Art. 15–21 GDPR). You can also lodge a complaint with a data protection supervisory authority.</p>`,
     agb: `<h3>Terms of use</h3><p>Last updated: ${LEGAL_DATE.en} · <span class="lg-note">The German version is legally binding.</span></p>
@@ -6924,10 +6997,16 @@ html.sp-free .wa-ad{display:block}
   const T = (tr, e) => en() ? e : tr;
   const $ = id => document.getElementById(id);
   const DAY = 864e5;
-  if(!g("sp.firstUse")) s("sp.firstUse", Date.now());
+  // Umami'de anonim kullanım sayacı: isim, e-posta, lisans ya da şarkı gönderilmez; sadece olayın adı
+  const q = [];
+  window.spTrack = name => { q.push(name); flush(); };
+  function flush(){ if(!(window.umami && umami.track)) return setTimeout(flush, 1500); while(q.length){ try{ umami.track(q.shift()); }catch(e){} } }
+  const isNew = !g("sp.firstUse");
+  if(isNew){ s("sp.firstUse", Date.now()); spTrack("Yeni kullanıcı"); }
+  { const d = new Date().toISOString().slice(0, 10); if(g("sp.seenDay") !== d){ s("sp.seenDay", d); spTrack(standalone() ? "Günlük kullanım (kurulu)" : "Günlük kullanım (tarayıcı)"); } }
   let prompt = null;
   addEventListener("beforeinstallprompt", e => { e.preventDefault(); prompt = e; draw(); });
-  addEventListener("appinstalled", () => { prompt = null; draw(); });
+  addEventListener("appinstalled", () => { prompt = null; draw(); spTrack("Uygulama kuruldu"); });
   const SHARE = '<svg class="wa-share" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3v12M8 7l4-4 4 4"/><path d="M6 11H5a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-8a1 1 0 0 0-1-1h-1"/></svg>';
   function guide(){
     const st = $("waSteps"); st.innerHTML = "";
