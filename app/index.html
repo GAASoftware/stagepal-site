@@ -1463,6 +1463,18 @@ body{margin:0}
 @media (prefers-reduced-motion:reduce){.st-lib{transition:none}}
 
 /* ana ekran: stüdyo kartı */
+/* ana ekranda en belirgin düğme: son açılan repertuarı açar */
+.home-go{width:100%;display:flex;align-items:center;gap:16px;margin:0 0 18px;padding:15px 18px;border:0;border-radius:18px;background:#ffc233;color:#15171c;box-shadow:0 5px 0 #a37400,0 14px 30px rgba(0,0,0,.16);cursor:pointer;text-align:left;font-family:var(--f-ui);transition:transform .08s,box-shadow .08s}
+.home-go[hidden]{display:none}
+.home-go:hover{background:#ffcb4d}
+.home-go:active{transform:translateY(3px);box-shadow:0 2px 0 #a37400,0 8px 18px rgba(0,0,0,.14)}
+.home-go:focus-visible{outline:3px solid #15171c;outline-offset:3px}
+.home-go .hg-ic{flex:none;width:54px;height:54px;border-radius:50%;background:#15171c;color:#ffc233;display:grid;place-items:center}
+.home-go .hg-t{flex:1;min-width:0}
+.home-go .hg-t b{display:block;font:800 21px/1.15 var(--f-display);margin-bottom:3px}
+.home-go .hg-t span{display:block;font-size:14px;line-height:1.35;color:#4a3a10;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.home-go .hg-ar{flex:none;opacity:.8}
+@media (max-width:560px){.home-go{padding:13px 14px;gap:13px}.home-go .hg-ic{width:46px;height:46px}.home-go .hg-t b{font-size:19px}}
 .home-studio{margin-top:18px;width:100%;display:flex;align-items:center;gap:18px;padding:16px 18px;border-radius:16px;border:1px solid var(--gl-br);background:var(--gl-bg);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);color:var(--gl-tx);text-align:left;cursor:pointer;font-family:var(--f-ui);transition:border-color .15s,background .15s}
 .home-studio:hover{border-color:rgba(255,194,51,.6);background:var(--gl-bg2)}
 .home-studio .hs-pat{display:grid;grid-template-columns:repeat(16,7px);grid-template-rows:repeat(3,7px);gap:3px;flex:none;padding:10px;border-radius:10px;background:rgba(0,0,0,.28)}
@@ -1683,6 +1695,7 @@ button,[role="button"],.tapbig,#rhythm *{touch-action:manipulation}
     <section class="home-page" data-pg="0" aria-label="Repertuarlar">
     <h2 class="home-h">Repertuarların</h2>
     <div class="plan-chip" id="planChip" hidden data-noi18n></div>
+    <button type="button" class="home-go" id="homeGo" hidden data-noi18n></button>
     <p class="home-sub">Bir repertuar seç ya da yenisini oluştur. Her mekan ya da program için ayrı bir repertuar yapabilirsin; şarkıların hepsinde ortaktır, birinde düzeltince hepsinde düzelir.</p>
     <div class="repgrid" id="repGrid"><div class="empty">Yükleniyor…</div></div>
     </section>
@@ -4770,7 +4783,16 @@ function drawHome(){
     }
     g.append(c);
   };
-  Object.keys(reps).sort((a, b) => String(reps[b].opened || reps[b].created || "").localeCompare(String(reps[a].opened || reps[a].created || ""))).forEach(id => mk(id));
+  const order = Object.keys(reps).sort((a, b) => String(reps[b].opened || reps[b].created || "").localeCompare(String(reps[a].opened || reps[a].created || "")));
+  // büyük "Repertuarı aç" düğmesi: en son açılan repertuar (yoksa bütün şarkılar)
+  { const hg = $("homeGo"), id = order[0] || "*all", n = repSongs(id).length;
+    if(hg){
+      hg.innerHTML = '<span class="hg-ic" aria-hidden="true"><svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.6-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z"/></svg></span><span class="hg-t"><b></b><span></span></span><svg class="hg-ar" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>';
+      hg.querySelector("b").textContent = rL("Repertuarı aç", "Open repertoire");
+      hg.querySelector(".hg-t span").textContent = repName(id) + " · " + n + rL(" şarkı", n === 1 ? " song" : " songs");
+      hg.onclick = () => openRep(id); hg.hidden = false;
+    } }
+  order.forEach(id => mk(id));
   mk("*all", "lib");
   const add = document.createElement("button"); add.type = "button"; add.className = "repcard add";
   const pl = document.createElement("span"); pl.className = "plus"; pl.textContent = "+";
