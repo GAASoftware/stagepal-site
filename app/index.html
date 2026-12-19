@@ -1559,6 +1559,9 @@ body{margin:0}
 .home-page .home-studio{margin:0 0 16px}
 .hp-card{min-height:118px}
 .hp-card .rc-name{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.hp-card .rc-name{padding-right:0;align-items:flex-start;overflow-wrap:normal;word-break:normal;-webkit-hyphens:auto;hyphens:auto}
+.hp-card .rc-name>span:first-child{flex:1;min-width:0}
+@media (max-width:560px){.hp-card .rc-name{font-size:16px}.hp-card .hp-play{width:34px;height:34px}}
 .hp-card .hp-pat{display:flex;gap:2px;height:16px;align-items:flex-end;margin:10px 0 8px}
 .hp-card .hp-pat i{flex:1;border-radius:1.5px;background:var(--gl-br);height:3px}
 .hp-card .hp-pat i.k{background:#ff8a3d;height:16px}.hp-card .hp-pat i.s{background:#ffc233;height:11px}.hp-card .hp-pat i.h{background:#3ecf8e;height:6px}
@@ -7006,6 +7009,8 @@ async function previewSet(id, btn){
   for(const [v, pat] of Object.entries(P)) for(let i = 0; i < 16; i++) if(LVL[pat[i]]) try{ play(v, t0 + i * sd, LVL[pat[i]]); }catch(e){}
   setTimeout(() => btn.classList.remove("on"), 16 * sd * 1000 + 300);
 }
+// hazır ses setlerinin adı dile göre (EN tablosundan); kullanıcının kendi setleri olduğu gibi kalır
+const setLabel = n => { try{ return (LANG === "en" && EN[n]) || n; }catch(e){ return n; } };
 function drawHomePages(){
   try{
     const g = $("homeRhy"); g.textContent = "";
@@ -7015,7 +7020,7 @@ function drawHomePages(){
       const n = document.createElement("div"); n.className = "rc-name"; const nb = document.createElement("span"); nb.textContent = d.name || LL("Ritmim", "My rhythm"); nb.dataset.noi18n = ""; n.append(nb);
       const tg = document.createElement("span"); tg.className = "hp-tag"; tg.textContent = meterOf(d).id.split(" ")[0]; n.append(tg);
       const meta = document.createElement("div"); meta.className = "rc-meta"; meta.dataset.noi18n = "";
-      meta.textContent = (d.bpm || 96) + " BPM · " + (SETS[d.set] || "").split("·")[0].trim();
+      meta.textContent = (d.bpm || 96) + " BPM · " + setLabel(SETS[d.set] || "").split("·")[0].trim();
       c.append(n, hpPattern(d), meta); c.onclick = () => openRhythmEditor(id); g.append(c);
     }
     const add = document.createElement("button"); add.type = "button"; add.className = "repcard add";
@@ -7026,7 +7031,7 @@ function drawHomePages(){
     const g = $("homeSets"); g.textContent = "";
     const mk = (id, name, mine) => {
       const c = document.createElement("div"); c.className = "repcard hp-card";
-      const parts = name.split("·").map(x => x.trim()), title = parts[1] ? parts[1].charAt(0).toLocaleUpperCase("tr") + parts[1].slice(1) : parts[0];
+      const parts = (mine ? name : setLabel(name)).split("·").map(x => x.trim()), title = parts[1] ? parts[1].charAt(0).toLocaleUpperCase(LANG === "en" ? "en" : "tr") + parts[1].slice(1) : parts[0];
       const n = document.createElement("div"); n.className = "rc-name"; const nb = document.createElement("span"); nb.textContent = title; nb.dataset.noi18n = ""; n.append(nb);
       const pb = document.createElement("button"); pb.type = "button"; pb.className = "hp-play"; pb.innerHTML = hpPlayIcon; pb.setAttribute("aria-label", LL("Dinle", "Listen")); pb.onclick = e => { e.stopPropagation(); previewSet(id, pb); }; n.append(pb);
       const meta = document.createElement("div"); meta.className = "rc-meta"; meta.dataset.noi18n = ""; meta.textContent = mine ? LL("Kendi setin", "Your set") : parts[1] ? parts[0] : LL("Karma set", "Mixed set");
